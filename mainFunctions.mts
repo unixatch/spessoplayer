@@ -964,11 +964,12 @@ function createReadable(Readable: typeof ReadableClass, isStdout = false, {
   /**
    * Sets the rendered amount of seconds
    * with loops accounted for when they start
+   * @param {Progress} progress
    * @inner
    * @private
    * @memberof module:main
    */
-  function setRenderedAmount() {
+  function setRenderedAmount(progress: Progress) {
     const {
       loopCount, currentTime: SCurrentTime,
       midiData: {
@@ -1111,7 +1112,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout = false, {
         }
 
         if (doNotRepeat) break toFileTextRendering;
-        setRenderedAmount()
+        setRenderedAmount(progress)
         progress.updateProgress(
           (progress.renderedAmount / progress.amountToRender) * 100,
           "percentageDone"
