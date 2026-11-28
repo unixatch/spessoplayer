@@ -50,12 +50,11 @@ if (global.logThis) {
   log = tmpLog.bind(global.logThis);
   delete global.logThis;
 }
-let stream: Awaited<typeof import("node:stream")>,
-    audioBuffer: Awaited<typeof import("./wavFunctions.mts")>,
-    SpessaSynth: Awaited<typeof import("spessasynth_core")>,
-    child_process: Awaited<typeof import("node:child_process")>,
-    lastIndexOfGroup = 0,
-    doneStreaming = false,
+let stream:        $_.cachedModules.Stream,
+    audioBuffer:   $_.cachedModules.audioBuffer,
+    SpessaSynth:   $_.cachedModules.SpessaSynth,
+    child_process: $_.cachedModules.ChildProcess,
+    lastIndexOfGroup = 0, doneStreaming = false,
     fatalErrors: string[];
 
 type soundFontListType = Array<
@@ -269,7 +268,7 @@ async function formatManager<T extends string>({
           : formatsUsed.join(", ") + " outFiles"
       }`;
 
-      const ffmpeg = spawn(
+      const ffmpeg = spawn!(
         "ffmpeg", combinedFfmpegArgs,
         {
           stdio: ["pipe", (dryRun ? "ignore" : "pipe"), "pipe"],
@@ -1288,12 +1287,12 @@ async function toFile({
 
   if (!onlyFloat) {
     stdoutHeader = getWavHeader!({
-      length: sampleCount, numChannels: 2
+      length: sampleCount!, numChannels: 2
     }, options.sampleRate, {
       title: getFilename(options.midiFile),
-      tracksAmount: midi.tracks.length,
-      timeDivision: midi.timeDivision,
-      tempoChanges: midi.tempoChanges
+      tracksAmount: midi!.tracks.length,
+      timeDivision: midi!.timeDivision,
+      tempoChanges: midi!.tempoChanges
     });
     log(DEBUG_LVL, "Created header file", "-", " ", stdoutHeader)
   }
@@ -1331,7 +1330,7 @@ async function toFile({
       pipingFunctions: ($_.fileModePipingFunction | undefined)[] | undefined = [];
   const addFunction = async (outFile?: string | FO_CONSTANTS): Promise<void> => {
     const isf32le = (outFile as string | undefined)?.endsWith(".f32le");
-    pipingFunctions.push(
+    pipingFunctions!.push(
       await formatManager<"fileMode">({
         readStream:    isf32le || readStream,
         rawReadStream: isf32le ? rawReadStream : undefined,

@@ -82,7 +82,7 @@ interface getWavHeaderObjectParameters {
   length: number, numChannels: number
 }
 interface wavMetadata<T> {
-  tracksAmount?: T, timeDivision?: T,
+  tracksAmount?: number, timeDivision?: number,
   tempoChanges?: TempoChange[],
   artist?: T, title?: T, album?: T, genre?: T
 }

@@ -18,6 +18,26 @@ import type {
 import type { Writable } from "node:stream"
 import type fs from "node:fs"
 
+export namespace cachedModules {
+  export type Stream = Pick<
+    Awaited<typeof import("node:stream")>,
+    "promises" | "Readable"
+  >
+  export type ChildProcess = Pick<
+    Awaited<typeof import("node:child_process")>, "spawn"
+  >
+  export type audioBuffer = Pick<
+    Awaited<typeof import("../wavFunctions.mts")>,
+    "getData" | "getWavHeader"
+  >
+  export type SpessaSynth = Pick<
+    Awaited<typeof import("spessasynth_core")>,
+    | "BasicMIDI" | "SoundBankLoader"
+    | "SpessaSynthProcessor" | "SpessaSynthSequencer"
+    | "SpessaLog"
+  >
+}
+
 /*
   ——— PARAMETERS OBJECTS ———
 */
