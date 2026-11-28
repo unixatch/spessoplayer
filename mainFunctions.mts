@@ -1826,10 +1826,10 @@ async function prepareDestination(
     effects, specificRange
   }: $_.prepareDestinationObjParam, isStdout: boolean
 ): Promise<$_.prepareDestinationReturnValue> | never {
-  let effectsProcess:   ChildProcess | undefined,
+  let effectsProcess:   ChildProcessWithoutNullStreams | undefined,
+      converterProcess: ChildProcessWithoutNullStreams | undefined,
       fatalErrors:      string[],
-      converterProcess: ChildProcess | undefined,
-      dryRunStream:     WriteStream  | undefined;
+      dryRunStream:     ReturnType<typeof fs.createWriteStream> | undefined;
   if (isStdout) {
     dryRunStream = (
       dryRun &&
@@ -1839,7 +1839,8 @@ async function prepareDestination(
     );
   }
 
-  let stdoutHeader, transferEncodingHandler;
+  let stdoutHeader:            Uint8Array | undefined,
+      transferEncodingHandler: ((data: Buffer) => void) | undefined;
   const needsConvertion = (
     format === "mp3" || format === "opus"
     || format === "flac"
@@ -1859,12 +1860,13 @@ async function prepareDestination(
     if (midiFile) {
       delete wavMetadata._;
       wavMetadata.title = getFilename(midiFile);
-      wavMetadata.tracksAmount = midi.tracks.length;
-      wavMetadata.tempoChanges = midi.tempoChanges;
-      wavMetadata.timeDivision = midi.timeDivision;
+      wavMetadata.tracksAmount = midi!.tracks.length;
+      wavMetadata.tempoChanges = midi!.tempoChanges;
+      wavMetadata.timeDivision = midi!.timeDivision;
     }
 
-    stdoutHeader = getWavHeader(
+    type realGetWavHeader = Exclude<typeof getWavHeader, false>
+    stdoutHeader = (getWavHeader as realGetWavHeader)(
       {
         length: (
           isStdout
@@ -1879,7 +1881,7 @@ async function prepareDestination(
   if (!isStdout && (needsConvertion || effects) && !specificRange) {
     // Necessary because otherwise the runtime
     // doesn't write the length in hex before the data
-    transferEncodingHandler = (data: Buffer): void => {
+    transferEncodingHandler = data => {
       if (res.writableEnded) return;
       res.write(data)
     }
@@ -1896,7 +1898,7 @@ async function prepareDestination(
           "pipe"
         ], windowsHide: true
       }
-    );
+    ) as ChildProcessWithoutNullStreams;
     log(DEBUG_LVL,
       "Spawned ffmpeg with", "-",
       "  " + (converterProcess.spawnargs.splice(0, 1), converterProcess.spawnargs)
@@ -1904,14 +1906,14 @@ async function prepareDestination(
     )
     // server only callback
     if (!isStdout && !specificRange) {
-      converterProcess.stdout.on("data", transferEncodingHandler)
+      converterProcess.stdout.on("data", transferEncodingHandler!)
     }
     converterProcess.stderr.on("data", data => {
       (fatalErrors ??= []).push(data.toString())
     })
     promisesOfPrograms.push(
       new Promise<void>((resolve) => {
-        converterProcess.once("exit", (exitCode: number): void | never => {
+        converterProcess!.once("exit", (exitCode: number): void | never => {
           if (!exitCode) {
             log(DEBUG_LVL, "Ffmpeg exited")
             return resolve();
@@ -1923,7 +1925,7 @@ async function prepareDestination(
   }
   // Cleans up "Starting..." message if needed
   if (isStdout && !isVerboseLevelSet) {
-    process.removeListener("exit", loadingAnimationCleanupFunc)
+    process.removeListener("exit", loadingAnimationCleanupFunc!)
     loadingAnimation?.kill()
     process.stderr.write("\x1b[K")
   }
@@ -1935,24 +1937,26 @@ async function prepareDestination(
       stdout: converterProcess?.stdin ?? dryRunStream ?? "pipe",
       rawMode: (
         isPCM
-          ? format !== "pcm" && format.substring(0, 3) || "s16"
+          ? format !== "pcm" && format?.substring(0, 3) || "s16"
           : false
       ), promisesOfPrograms, effects,
-      addErrorEventToDest: (dest: NodeJS.WritableStream) => dest.on(
-        "error", () => mpv?.kill()
+      addErrorEventToDest: (
+        (dest: ChildProcessWithoutNullStreams["stdin"]) => (
+          dest.on("error", () => mpv?.kill())
+        )
       )
     });
     // server only callback
     if (!converterProcess && !specificRange) {
-      effectsProcess.stdout.on("data", transferEncodingHandler)
+      effectsProcess.stdout.on("data", transferEncodingHandler!)
     }
     log(INFO_LVL, "Done setting up SoX")
   } else if (needsConvertion) {
     // Or just a conversion/normal processing
-    converterProcess.stdin.write(stdoutHeader)
+    converterProcess!.stdin.write(stdoutHeader)
   }
   if (!isPCM) log(DEBUG_LVL,
-    "Created header file", "-", " ", stdoutHeader
+    "Created header file", "-", " ", stdoutHeader!
   )
 
   let destination: $_.preparedDestination;
@@ -1968,7 +1972,7 @@ async function prepareDestination(
     if (effects) break stdoutBlock;
     destination ??= (
       // dryRun/stdout
-      !isPCM && (dryRunStream ?? process.stdout).write(stdoutHeader),
+      !isPCM && (dryRunStream ?? process.stdout).write(stdoutHeader!),
       dryRunStream ?? process.stdout
     );
   } else {
