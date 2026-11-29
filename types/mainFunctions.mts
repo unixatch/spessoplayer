@@ -48,7 +48,7 @@ export type promisesOfProgramsType = Promise<void | number>[]
   so it should use rawReadStream instead
   (isf32le || readStream)
 */
-type readStreamType<T = "normal"> = (
+export type readStreamType<T = "normal"> = (
   T extends "fileMode"
     ? InstanceType<typeof Readable> | boolean
     : InstanceType<typeof Readable>
@@ -282,10 +282,17 @@ export type prepareDestinationObjParam =
 /*
   ——— RETURN VALUES ———
 */
+/**
+  Where the readable should be connected
+  Could be:
+    - process.stdout;
+    - dry-run stream;
+    - new & real file;
+    - child_process's stdin;
+*/
 export type whereToConnectType = (
-  | NodeJS.WritableStream
+  | typeof process.stdout | ReturnType<typeof fs.createWriteStream>
   | ChildProcessWithoutNullStreams["stdin"]
-  | ReturnType<typeof fs.createWriteStream> | typeof process.stdout
 )
 export type pipingFunction = (
   whereToConnect?: NodeJS.WritableStream, end?: boolean, noPipe?: boolean
