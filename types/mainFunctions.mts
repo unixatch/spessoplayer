@@ -158,7 +158,11 @@ export interface effectsObjectParams<T = unknown> {
   stdoutHeader?: Uint8Array, readStream?: readStreamType<T>,
   /** adds the error event handler to sox's stdin */
   addErrorEventToDest?: (
-    ((dest: Writable) => typeof dest)
+    | ((dest: Writable) => typeof dest)
+    | (
+      (dest: formatDestType, altThis?: ChildProcessWithoutNullStreams)
+        => formatDestType | typeof altThis
+    )
   ),
   promisesOfPrograms: promisesOfProgramsType,
   stdout?: (

@@ -150,14 +150,26 @@ async function formatManager<T extends string>({
       }
       : pipingFunction = func;
   }
+  /** readStream as destination */
+  function addErrorEventToDest(dest: Extract<
+    $_.formatDestType, $_.readStreamType
+  >): typeof dest
+  /** ChildProcess case */
+  function addErrorEventToDest(dest: Extract<
+    $_.formatDestType, ChildProcessWithoutNullStreams["stdin"]
+  >, altThis: ChildProcessWithoutNullStreams): typeof altThis
+  /** General case where it just returns the destination */
+  function addErrorEventToDest(dest: $_.formatDestType): typeof dest
   /**
    * Sets the error event handler on the stream at index 0
    * while also avoiding adding an already set handler
-   * @param {Stream} dest      where the data goes
-   * @param {Stream} [altThis] alternative value to return after setting up the event handler
+   * @param {$_.formatDestType}              dest      where the data goes
+   * @param {ChildProcessWithoutNullStreams} [altThis] alternative value to return after setting up the event handler
    * @return {Stream} destination that has been set
    */
-  function addErrorEventToDest(dest: Stream, altThis?: Stream): Stream {
+  function addErrorEventToDest(
+    dest: $_.formatDestType, altThis?: ChildProcessWithoutNullStreams
+  ): $_.formatDestType | typeof altThis {
     const finalDest = altThis ?? dest,
           boundFunction = streamErrorHandling.bind(finalDest),
           reversedListOfEvents = dest.listeners("error").reverse();
