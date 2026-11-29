@@ -104,7 +104,7 @@ async function formatManager<T extends string>({
   stdoutHeader,
   promisesOfPrograms,
   outFile
-}: $_.formatObjectParameters<T>): Promise<$_.pipingFunction | undefined> | never {
+}: $_.formatObjectParameters<T>): Promise<$_.pipingFunctions.all | undefined> | never {
   /**
    * Error handler for readStream mainly but also for other streams
    * @param {Error} error error object from "error" event
@@ -130,20 +130,31 @@ async function formatManager<T extends string>({
     }
     log(ERROR_LVL, `Ignored error ${underline+code}`)
   }
+  /** No function was passed so it gets created */
+  function addPipingFunction(): $_.pipingFunctions._stdout
+  /** Similar to the one without arguments */
+  function addPipingFunction(func: $_.pipingFunctions._stdout): typeof func
+  /** Has almost everything: child process' stdins, write streams, void, etc... */
+  function addPipingFunction(func: $_.pipingFunctions._fileMode): typeof func
+  /** Very similar to stdout's version but with a ServerResponse included */
+  function addPipingFunction(func: $_.pipingFunctions._serverMode): typeof func
   /**
    * Sets a function to pipingFunction variable
    * to be used later on for writing data
    * @param {Function} [func] custom function to set
    * @return {Function} the function that it has been set
    */
-  function addPipingFunction(func?: $_.pipingFunction): $_.pipingFunction {
+  function addPipingFunction(func?: $_.pipingFunctions._all): typeof func {
     return (!func)
-      ? pipingFunction = (whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
+      ? pipingFunction = (
+        whereToConnect: $_.whereToConnectType,
+        end: boolean, noPipe = false
+      ): $_.readStreamType | void => {
         if (noPipe) return addErrorEventToDest(
-          readStream.once("error", streamErrorHandling)
+          readStream!.once("error", streamErrorHandling)
         );
         addErrorEventToDest(
-          readStream
+          readStream!
             .once("error", streamErrorHandling)
             .pipe(whereToConnect, { end })
         )
@@ -187,7 +198,7 @@ async function formatManager<T extends string>({
 
   const isStdout = format !== true,
         isToFile = format === true;
-  let pipingFunction: $_.pipingFunction;
+  let pipingFunction: $_.pipingFunctions._all;
   switch (format) {
     case "wave":
     case /^.*(?:\.wav|\.wave)$/.test(outFile as any): {
@@ -368,7 +379,7 @@ async function formatManager<T extends string>({
           : "Done setting up pcm outFile" + ((dryRun) ? " in dry run mode" : "")
       )
       addPipingFunction((whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
-        const rawStream: NodeJS.ReadableStream = rawReadStream ?? readStream;
+        const rawStream: $_.readStreamType = rawReadStream ?? readStream;
         if (noPipe) return addErrorEventToDest(
           readStream.once("error", streamErrorHandling)
         );
@@ -387,7 +398,8 @@ async function formatManager<T extends string>({
 
       const doneSettingUpMsg = "Done setting up" + ((dryRun) ? " dry run" : "");
       addPipingFunction((whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
-        const destination = res ?? whereToConnect;
+        type _destType = import("node:http").ServerResponse | typeof whereToConnect
+        const destination: _destType = res ?? whereToConnect;
         if (noPipe) return addErrorEventToDest(
           readStream.once("error", streamErrorHandling)
         );
