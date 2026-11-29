@@ -15,7 +15,7 @@ import type {
 import type {
   BasicMIDI, SpessaSynthSequencer, SpessaSynthProcessor
 } from "spessasynth_core"
-import type { Writable } from "node:stream"
+import type { Writable, Readable } from "node:stream"
 import type fs from "node:fs"
 
 export namespace cachedModules {
@@ -48,10 +48,10 @@ export type promisesOfProgramsType = Promise<void | number>[]
   so it should use rawReadStream instead
   (isf32le || readStream)
 */
-type readStreamType<T> = (
+type readStreamType<T = "normal"> = (
   T extends "fileMode"
-    ? NodeJS.ReadableStream | boolean
-    : NodeJS.ReadableStream
+    ? InstanceType<typeof Readable> | boolean
+    : InstanceType<typeof Readable>
 );
 /** General properties for formatManager */
 type formatObjectBase<T = unknown> = {
