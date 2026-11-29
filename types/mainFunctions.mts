@@ -142,6 +142,15 @@ export type SoxEffectNames = (
 /** List of structured effects (name + optional values) */
 export type effectsListType = Array<{effect: SoxEffectNames, values?: string[]}>
 
+/**
+  Similar to {@link whereToConnectType} but
+  this is used for addErrorEventToDest function inside formatManager
+*/
+export type formatDestType =
+    | readStreamType | ReturnType<typeof fs.createWriteStream>
+    | typeof process.stdout
+    | ChildProcessWithoutNullStreams["stdin"]
+
 export interface effectsObjectParams<T = unknown> {
   /** the process to spawn, sox usually */
   program: "sox",
