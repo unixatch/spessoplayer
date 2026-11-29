@@ -105,6 +105,14 @@ async function formatManager<T extends string>({
   promisesOfPrograms,
   outFile
 }: $_.formatObjectParameters<T>): Promise<$_.pipingFunctions.all | undefined> | never {
+  if (readStream === undefined && rawReadStream === undefined) {
+    throw new TypeError(
+      `One of:
+     \r  - readStream
+     \r  - rawReadStream
+     \ris required for function formatManager`
+    )
+  }
   /**
    * Error handler for readStream mainly but also for other streams
    * @param {Error} error error object from "error" event
