@@ -294,9 +294,47 @@ export type whereToConnectType = (
   | typeof process.stdout | ReturnType<typeof fs.createWriteStream>
   | ChildProcessWithoutNullStreams["stdin"]
 )
-export type pipingFunction = (
-  whereToConnect?: NodeJS.WritableStream, end?: boolean, noPipe?: boolean
-) => NodeJS.ReadableStream | void;
+/** All pipingFunction types */
+export namespace pipingFunctions {
+  /** @private */
+  type _commonStdout = (
+    whereToConnect: whereToConnectType,
+    end: boolean, noPipe?: boolean
+  ) => readStreamType | void;
+
+  /** @private stdout arrow function types */
+  export type _stdout = (() => readStreamType | void) | _commonStdout
+  /** @private file mode version of {@link pipingFunctions._stdout} */
+  export type _fileMode = (
+    | (() => void) | _commonStdout
+    | ((whereToConnect?: whereToConnectType, end?: boolean) => void)
+  )
+  /** @private Only server specific arrow function type */
+  export type _serverMode = _commonStdout
+  /** All internal arrow functions that can be used for addPipingFunction */
+  export type _all = _stdout | _fileMode | _serverMode
+
+  /** Stdout function used to connect readStream to {@link whereToConnectType} */
+  export type stdout = (
+    whereToConnect: whereToConnectType, end: boolean
+  ) => typeof whereToConnect;
+  /** File mode variant of {@see pipingFunctions.stdout} */
+  export type fileMode = () => ReturnType<_fileMode>
+  /** Server mode variant of {@see pipingFunctions.stdout} */
+  export type serverMode = (
+    | ((
+      whereToConnect: ChildProcessWithoutNullStreams["stdin"],
+      end: true
+    ) => ReturnType<_stdout>)
+    | ((
+      whereToConnect: whereToConnectType,
+      end: true, noPipe: boolean
+    ) => ReturnType<_stdout>)
+  )
+
+  /** All piping function types combined */
+  export type all = stdout | fileMode | serverMode
+}
 
 export interface ffmpegArgsObj<T> {
   flac: T, mp3: T, opus: T
@@ -319,12 +357,14 @@ type cleanupPromiseType = Promise<
   (Awaited<Promise<blackHoleTuple>> | Awaited<promisesOfProgramsType[0]>)[]
 >
 export type toStdoutArray = [
-  pipingFunction: stdoutPipingFunction | undefined,
+  pipingFunction: (
+    | pipingFunctions.stdout | undefined
+  ),
   cleanupPromiseType
 ];
 export type toFileArray = [
   fileOutputs: Required<NonNullable<perSongOptions["fileOutputs"]>>,
-  pipingFunction: (fileModePipingFunction | undefined)[],
+  pipingFunction: (pipingFunctions.fileMode | undefined)[],
   cleanupPromiseType
 ];
 export type preparedDestination =
