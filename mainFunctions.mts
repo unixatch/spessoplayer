@@ -1159,6 +1159,10 @@ function createReadable(Readable: typeof ReadableClass, isStdout = false, {
   log(DEBUG_LVL, `Created Readable for ${(isStdout) ? "toStdout" : "toFile"}`)
   return readStream;
 }
+/** Server mode variant */
+async function toStdout(obj: $_.toStdoutOptionsObject & {
+  res: import("node:http").ServerResponse
+}): Promise<$_.toServerArray | null> | never
 /**
  * Reads the generated samples from spessasynth_core
  * and spits them out to stdout

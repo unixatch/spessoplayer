@@ -360,12 +360,20 @@ export type blackHoleTuple = [] & { [key: string]: void }
 type cleanupPromiseType = Promise<
   (Awaited<Promise<blackHoleTuple>> | Awaited<promisesOfProgramsType[0]>)[]
 >
+/** General toStdout function's return type */
 export type toStdoutArray = [
   pipingFunction: (
-    | pipingFunctions.stdout | undefined
+    | pipingFunctions.stdout | pipingFunctions.serverMode
+    | undefined
   ),
   cleanupPromiseType
 ];
+/** toStdout's return type for server mode */
+export type toServerArray = [
+  pipingFunction: pipingFunctions.serverMode | undefined,
+  toStdoutArray[1]
+]
+/** toFile's return type */
 export type toFileArray = [
   fileOutputs: Required<NonNullable<perSongOptions["fileOutputs"]>>,
   pipingFunction: (pipingFunctions.fileMode | undefined)[],
