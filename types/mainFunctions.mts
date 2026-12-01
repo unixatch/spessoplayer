@@ -263,17 +263,16 @@ type prepDestBaseObjParam = Pick<
   loadingAnimationCleanupFunc?: loadingAnimationCleanupFuncType,
   getWavHeader: typeof getWavHeader | false,
   promisesOfPrograms: promisesOfProgramsType,
-  isVerboseLevelSet?: boolean,
-  [key: string]: any
+  isVerboseLevelSet?: boolean
 }
 /** Server version of prepDestBaseObjParam */
-interface prepDestServerObjParam extends prepDestBaseObjParam {
+export interface prepDestServerObjParam extends prepDestBaseObjParam {
   res: ServerResponse, mpv: ChildProcess,
   /** if startPlayer's range header has been used */
   specificRange?: boolean, length: number
 }
 /** Stdout version of prepDestBaseObjParam */
-interface prepDestStdoutObjParam extends prepDestBaseObjParam {
+export interface prepDestStdoutObjParam extends prepDestBaseObjParam {
   lengthOfFiles: number[], midiFile?: perSongOptions["midiFile"]
 }
 /**
@@ -281,7 +280,9 @@ interface prepDestStdoutObjParam extends prepDestBaseObjParam {
   for preparedDestination function's 1st object parameter
 */
 export type prepareDestinationObjParam =
-  | prepDestServerObjParam | prepDestStdoutObjParam
+  prepDestBaseObjParam & Partial<
+    prepDestStdoutObjParam & prepDestServerObjParam
+  >
 
 /*
   ——— RETURN VALUES ———
@@ -291,7 +292,7 @@ export type prepareDestinationObjParam =
   Could be:
     - process.stdout;
     - dry-run stream;
-    - new & real file;
+    - new & real file (?);
     - child_process's stdin;
 */
 export type whereToConnectType = (
@@ -379,19 +380,21 @@ export type toFileArray = [
   pipingFunction: (pipingFunctions.fileMode | undefined)[],
   cleanupPromiseType
 ];
-export type preparedDestination =
-  | typeof process.stdout | ServerResponse
-  | ChildProcess["stdin"] | ChildProcess
-  | [res: ServerResponse, stdoutHeader: Uint8Array | undefined]
-  | undefined
 
 type maybePrepDestTupleValues = Partial<[
   dryRunStream:   ReturnType<typeof fs.createWriteStream>,
   stdoutHeader:   Uint8Array,
   convertProcess: ChildProcessWithoutNullStreams
 ]>
-export type prepareDestinationReturnValue = [
-  ...maybePrepDestTupleValues,
-  destination: preparedDestination
-] | preparedDestination;
+export namespace prepareDestinationReturnValue {
+  export type stdout = [
+    ...maybePrepDestTupleValues,
+    destination: whereToConnectType
+  ]
+  export type server =
+    | ChildProcess | ServerResponse
+    | [res: ServerResponse, stdoutHeader?: Uint8Array]
+
+  export type all = stdout | server
+}
 

@@ -47,8 +47,7 @@ import type {
 import type { BasicMIDI } from "spessasynth_core"
 import type {
   progressBuffersIntfc,
-  spessasynthLoggingIntfc, basicMIDIRequiredTuple,
-  preparedDestination, prepareDestinationReturnValue
+  spessasynthLoggingIntfc, basicMIDIRequiredTuple
 } from "./types/mainFunctions.mts"
 import type { perSongOptions } from "./types/utils.mts"
 import type * as $_ from "./types/main.mts"
@@ -202,7 +201,7 @@ if (isToStdout) {
     midiFile: (
       singleSong ? perSongOptions[songIndex].midiFile : undefined
     )
-  }, true) as Exclude<prepareDestinationReturnValue, preparedDestination>;
+  }, true);
   if (!isPCM && !converterProcess && listOfOptions.effects
       && listOfOptions?.effects?.[0] === undefined) {
     (

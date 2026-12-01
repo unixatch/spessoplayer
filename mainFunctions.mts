@@ -1835,6 +1835,14 @@ async function startPlayer(
   console.error(formatStrings.errorText, "How did you get here?")
   process.exit(1)
 }
+/** Server mode */
+async function prepareDestination(
+  obj: $_.prepDestServerObjParam, isStdout: false
+): Promise<$_.prepareDestinationReturnValue.server>
+/** Stdout mode */
+async function prepareDestination(
+  obj: $_.prepDestStdoutObjParam, isStdout: true
+): Promise<$_.prepareDestinationReturnValue.stdout>
 /**
  * Prepares the destination for stdout and player modes,
  * while also maybe managing needed child processes
@@ -1861,7 +1869,7 @@ async function prepareDestination(
     promisesOfPrograms,
     effects, specificRange
   }: $_.prepareDestinationObjParam, isStdout: boolean
-): Promise<$_.prepareDestinationReturnValue> | never {
+): Promise<$_.prepareDestinationReturnValue.all> | never {
   let effectsProcess:   ChildProcessWithoutNullStreams | undefined,
       converterProcess: ChildProcessWithoutNullStreams | undefined,
       fatalErrors:      string[],
@@ -1906,8 +1914,8 @@ async function prepareDestination(
       {
         length: (
           isStdout
-            ? lengthOfFiles.reduce(sumOfLengths, 0)
-            : length
+            ? lengthOfFiles!.reduce(sumOfLengths!, 0)
+            : length!
         ),
         numChannels: 2
       }, sampleRate ?? 48000, wavMetadata
@@ -1918,8 +1926,8 @@ async function prepareDestination(
     // Necessary because otherwise the runtime
     // doesn't write the length in hex before the data
     transferEncodingHandler = data => {
-      if (res.writableEnded) return;
-      res.write(data)
+      if (res!.writableEnded) return;
+      res!.write(data)
     }
   }
 
@@ -1995,7 +2003,10 @@ async function prepareDestination(
     "Created header file", "-", " ", stdoutHeader!
   )
 
-  let destination: $_.preparedDestination;
+  let destination: (
+    | $_.prepareDestinationReturnValue.all
+    | $_.whereToConnectType | undefined
+  );
   if (specificRange) destination = (
     // Sox or Ffmpeg
     converterProcess ?? effectsProcess
@@ -2014,13 +2025,13 @@ async function prepareDestination(
   } else {
     // ServerResponse
     destination ??= !specificRange ? (
-      !isPCM && res.write(stdoutHeader), res
-    ) : [res, stdoutHeader];
+      !isPCM && res!.write(stdoutHeader), res
+    ) : [res!, stdoutHeader];
   }
   return (
     isStdout
-      ? [dryRunStream, stdoutHeader, converterProcess, destination]
-      : destination
+      ? [dryRunStream, stdoutHeader, converterProcess, destination as $_.whereToConnectType]
+      : destination as $_.prepareDestinationReturnValue.server
   );
 }
 
