@@ -21,7 +21,7 @@
 import type { Options } from "./utils.mts"
 import type { effectsListType } from "../types/mainFunctions.mts"
 import type {
-  _optionsObject, allOptionalOptionsKeys as _optKeys
+  _dynamicOptionsObject, allOptionalOptionsKeys as _optKeys
 } from "../types/utils.mts"
 
 type listUsedInReverse = Array<
@@ -105,7 +105,7 @@ export interface MainOptions {
  */
 export abstract class MainOptions {
 
-  declare static _options: _optionsObject;
+  declare static _options: _dynamicOptionsObject;
   /**
    * Adds a parameter string value by index
    * @throws {TypeError} if index is not a number or name is not a string
@@ -286,7 +286,7 @@ export interface EffectsOptions {
  */
 export abstract class EffectsOptions {
 
-  declare static _options: _optionsObject;
+  declare static _options: _dynamicOptionsObject;
   /**
    * Returns if effects are handled by spessasynth
    * @param {Number}  index     index of the song

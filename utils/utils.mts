@@ -25,7 +25,7 @@ import "./colors.mts"
 import type { extLessFiles } from "../types/cli.mts"
 import type {
   gettingAsyncSetTimeout, dryRunType,
-  _optionsObject, perSongOptions, allOptions,
+  _dynamicOptionsObject, perSongOptions, allOptions,
   UnwantedNonZeroErrorExtras, groupsChecked
 } from "../types/utils.mts"
 
@@ -328,7 +328,7 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
    * Contains all normal options
    * @type {Object}
    */
-  static _options: _optionsObject = Object.create(null);
+  static _options: _dynamicOptionsObject = Object.create(null);
   /** If fileOutputs has been created
    * @type {Boolean}
    */
@@ -717,7 +717,8 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
    */
   static getOptionsOfSong(index: number): perSongOptions {
     this.#checkValueAndExistence(index, "number")
-    const songOptionsObject: perSongOptions = Object.create(null);
+    type dynamicPerSongOptions = perSongOptions & { [key: string]: any }
+    const songOptionsObject: dynamicPerSongOptions = Object.create(null);
     const actualIndex = index && index * 3;
     const {
       [actualIndex]: indexOfGroup,

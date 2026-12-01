@@ -27,7 +27,7 @@ export type fileModeOptionsKeys =
 export type serverModeOptionsKeys = "daemon"
 
 
-/** _options public property inside the class Options */
+/** @internal _options public property inside the class Options */
 export type _optionsObject<T = unknown> = Partial<{
   verboseLevel:  boolean,
   confirmation:  boolean,                 showUsage:     boolean,
@@ -52,8 +52,10 @@ export type _optionsObject<T = unknown> = Partial<{
   loopFade: boolean,
   loopFadeStart: pSO<T, number>,   loopFadeDuration: pSO<T, number>,
   loopFadeInterpolation: pSO<T, string | number>, daemon: boolean
-  [key: string]: any
 }>;
+/** @internal only used inside Options classes and functions inside utils/ */
+export type _dynamicOptionsObject = _optionsObject & { [key: string]: any }
+
 export type dryRunType = "\\\\.\\nul" | "/dev/null"
 // Just the keys, no index signatures
 export type allOptionalOptionsKeys = keyof {
