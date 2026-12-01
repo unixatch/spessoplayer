@@ -1981,7 +1981,7 @@ async function prepareDestination(
       stdout: converterProcess?.stdin ?? dryRunStream ?? "pipe",
       rawMode: (
         isPCM
-          ? format !== "pcm" && format?.substring(0, 3) || "s16"
+          ? format !== "pcm" && format?.substring(0, 3) as "s16" || "s16"
           : false
       ), promisesOfPrograms, effects,
       addErrorEventToDest: (

@@ -1,5 +1,5 @@
 import type { allOptions } from "./utils.mts"
-import type { effectsListType } from "./mainFunctions.mts"
+import type { effectsObjectParams, effectsListType } from "./mainFunctions.mts"
 
 import type { ChildProcessWithoutNullStreams } from "node:child_process"
 
@@ -26,6 +26,7 @@ export interface effectParameterObjectIntfc {
     | undefined
   ),
   stdoutHeader: Uint8Array | undefined,
-  rawMode: string | false, effects: effectsListType
+  rawMode: NonNullable<effectsObjectParams["rawMode"]>,
+  effects: effectsListType
 }
 

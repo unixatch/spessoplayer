@@ -211,7 +211,7 @@ if (isToStdout) {
   }
   let effectsProcess: ChildProcessWithoutNullStreams | undefined,
       destination:    ChildProcessWithoutNullStreams["stdin"] | null | undefined,
-      rawMode: string | boolean = false,
+      rawMode: "s16" | "f32" | false = false,
       effectParameterObject: $_.effectParameterObjectIntfc | undefined;
   if (listOfOptions.effects) {
     if (!converterProcess) {

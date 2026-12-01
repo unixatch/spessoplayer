@@ -6,7 +6,8 @@ import type { ServerResponse } from "node:http"
 import type { ChildProcess, ChildProcessWithoutNullStreams } from "node:child_process"
 import type { getWavHeader, getData } from "../wavFunctions.mts"
 import type {
-  FO_CONSTANTS, loadingAnimationCleanupFuncType
+  FO_CONSTANTS,
+  loadingAnimationProcType, loadingAnimationCleanupFuncType
 } from "./cli.mts"
 import type {
   perSongOptions, dryRunType,
@@ -58,7 +59,8 @@ type formatObjectBase<T = unknown> = {
   /** core stream that interacts with spessasynth */
   readStream?: readStreamType<T>, format?: string | true,
   dryRun?: dryRunType,            effects?: effectsListType,
-  stdoutHeader?: Uint8Array,      promisesOfPrograms: promisesOfProgramsType,
+  stdoutHeader?: ReturnType<typeof getWavHeader>,
+  promisesOfPrograms: promisesOfProgramsType,
   [key: string]: any
 }
 /** Server only properties for formatManager */
@@ -70,7 +72,7 @@ interface formatObjectFileMode
 extends formatObjectBase, Required<Pick<perSongOptions, "fileOutputs">> {
   createNewFileNameAnyway: boolean,
   /** Same as readStream but for PCM-style audio output */
-  rawReadStream?: NodeJS.ReadableStream,
+  rawReadStream?: readStreamType,
   FO_CONSTANTS?: FO_CONSTANTS,
   outFile: string | number[]
 }
@@ -103,7 +105,7 @@ export type initObjectBaseParam = Pick<
   | Exclude<nonSpecificProperties, "loopFadeInterpolation">
 > & {
   /** song's index */
-  index: number,
+  index: toStdoutOptionsObject["index"] | toFileObject["index"],
   /** if the BasicMIDI class is required to be returned */
   basicMIDIRequired?: boolean,
   /** return the sample count and do nothing */
@@ -147,15 +149,16 @@ export type effectsListType = Array<{effect: SoxEffectNames, values?: string[]}>
   this is used for addErrorEventToDest function inside formatManager
 */
 export type formatDestType =
-    | readStreamType | ReturnType<typeof fs.createWriteStream>
-    | typeof process.stdout
-    | ChildProcessWithoutNullStreams["stdin"]
+  | readStreamType | ReturnType<typeof fs.createWriteStream>
+  | typeof process.stdout
+  | ChildProcessWithoutNullStreams["stdin"]
 
 export interface effectsObjectParams<T = unknown> {
   /** the process to spawn, sox usually */
   program: "sox",
   /** file header */
-  stdoutHeader?: Uint8Array, readStream?: readStreamType<T>,
+  stdoutHeader?: ReturnType<typeof getWavHeader>,
+  readStream?: readStreamType<T>,
   /** adds the error event handler to sox's stdin */
   addErrorEventToDest?: (
     | ((dest: Writable) => typeof dest)
@@ -174,7 +177,7 @@ export interface effectsObjectParams<T = unknown> {
   effects?: effectsListType,
   sampleRate?: 48000 | number,
   /** type of raw (pcm) to use */
-  rawMode?: string | false,
+  rawMode?: "s16" | "f32" | false,
   /** if it should send EOF after pipe finishes */
   sendEOF?: T extends "stdout" ? boolean : undefined
 }
@@ -258,8 +261,8 @@ type prepDestBaseObjParam = Pick<
   perSongOptions,
   "dryRun" | "sampleRate" | "effects" | "format"
 > & {
-  isPCM: boolean, midi?: BasicMIDI,
-  loadingAnimation?: Deno.ChildProcess | ChildProcess,
+  isPCM: boolean, midi?: basicMIDIRequiredTuple[1],
+  loadingAnimation?: loadingAnimationProcType,
   loadingAnimationCleanupFunc?: loadingAnimationCleanupFuncType,
   getWavHeader: typeof getWavHeader | false,
   promisesOfPrograms: promisesOfProgramsType,
