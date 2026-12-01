@@ -236,22 +236,22 @@ export type createReadableBaseObjParam = Pick<
   perSongOptions,
   "hardStop" | "loopFade" | "loopFadeDuration" | "loopFadeInterpolation"
 > & {
-   sampleCount: number,
-   seq: SpessaSynthSequencer, synth: SpessaSynthProcessor,
+   sampleCount: initSpessaSynthObj["sampleCount"],
+   seq: initSpessaSynthObj["seq"], synth: initSpessaSynthObj["synth"],
+   /** wavFunctions' getData */
    getData: typeof getData,
-   isf32le: boolean, startFading?: number,
-   [key: string]: any
+   isf32le?: boolean, startFading: getSampleCountObj["startFading"]
 }
 /** File mode version of createReadableBaseObjParam */
 export interface createReadableFileModeObjParam extends createReadableBaseObjParam {
-   index?: number,
+   index: toFileObject["index"],
    /** if it should skip updating the progress */
-   doNotRepeat: boolean,
-   progressBuffers: progressBuffersIntfc
+   doNotRepeat?: boolean,
+   progressBuffers: toFileObject["progressBuffers"]
 }
 /** General | file mode of createReadable's object parameter */
 export type createReadableObjectParameters =
-  | createReadableBaseObjParam | createReadableFileModeObjParam
+  createReadableBaseObjParam & Partial<createReadableFileModeObjParam>
 
 /** General properties for preparedDestination's 1st object argument */
 type prepDestBaseObjParam = Pick<

@@ -970,7 +970,7 @@ function createReadable(
  * @param {object}   createReadableObjectParameters
  * @return {Readable} a Readable
  */
-function createReadable(Readable: typeof ReadableClass, isStdout = false, {
+function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
   sampleCount, index,
   seq, synth,
   getData, isf32le,
@@ -1194,7 +1194,7 @@ async function toStdout({
   if (initSpessaSynthObj === null) return null;
   let {
     seq, synth, sampleCount, startFading
-  }: Partial<$_.initSpessaSynthObj> = initSpessaSynthObj;
+  }: $_.initSpessaSynthObj = initSpessaSynthObj;
 
   if (!res && !process.listenerCount("exit")) {
     addEvent({ eventType: "stdoutExit" })
@@ -1207,7 +1207,7 @@ async function toStdout({
   } = stream ??= await import("node:stream");
 
   doneStreaming &&= false;
-  let readStream: NodeJS.ReadableStream | undefined = createReadable(Readable, true, {
+  let readStream = createReadable(Readable, true, {
     sampleCount,
     seq, synth,
     getData, isf32le: format === "f32le",
@@ -1333,12 +1333,12 @@ async function toFile({
     log(DEBUG_LVL, "Created header file", "-", " ", stdoutHeader)
   }
 
-  let readStream: false | NodeJS.ReadableStream | undefined = (
+  let readStream: false | $_.readStreamType = (
     !onlyFloat
     && createReadable(Readable, false, {
-      sampleCount,
-      seq, synth,
-      getData,
+      sampleCount: sampleCount!,
+      seq: seq!, synth: synth!,
+      getData: getData!,
       index, progressBuffers,
       hardStop: options.hardStop,
       loopFade: options.loopFade,
@@ -1347,12 +1347,12 @@ async function toFile({
       startFading
     })
   );
-  let rawReadStream: false | NodeJS.ReadableStream | undefined = (
+  let rawReadStream: false | $_.readStreamType = (
     hasf32le
     && createReadable(Readable, false, {
-      sampleCount: sampleCountFloat,
-      seq: seqFloat, synth: synthFloat,
-      getData, isf32le: hasf32le,
+      sampleCount: sampleCountFloat!,
+      seq: seqFloat!, synth: synthFloat!,
+      getData: getData!, isf32le: hasf32le,
       index, progressBuffers,
       doNotRepeat: readStream && true,
       hardStop: options.hardStop,
