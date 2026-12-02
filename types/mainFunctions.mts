@@ -19,6 +19,7 @@ import type {
 import type { Writable, Readable } from "node:stream"
 import type fs from "node:fs"
 
+/** modules imported dynamically with `await import()` */
 export namespace cachedModules {
   export type Stream = Pick<
     Awaited<typeof import("node:stream")>,
@@ -70,10 +71,10 @@ interface formatObjectServer extends formatObjectBase {
 /** File mode only properties for formatManager */
 interface formatObjectFileMode
 extends formatObjectBase, Required<Pick<perSongOptions, "fileOutputs">> {
-  createNewFileNameAnyway: boolean,
+  createNewFileNameAnyway: toFileObject["createNewFileNameAnyway"],
   /** Same as readStream but for PCM-style audio output */
   rawReadStream?: readStreamType,
-  FO_CONSTANTS?: FO_CONSTANTS,
+  FO_CONSTANTS?: toFileObject["FO_CONSTANTS"],
   outFile: string | number[]
 }
 /**
@@ -110,8 +111,7 @@ export type initObjectBaseParam = Pick<
   basicMIDIRequired?: boolean,
   /** return the sample count and do nothing */
   onlySampleCount?: boolean,
-  spessasynthLogging: spessasynthLoggingIntfc,
-  [key: string]: any
+  spessasynthLogging: spessasynthLoggingIntfc
 }
 /** toFile specific properties */
 export interface initObjFileModeParam extends initObjectBaseParam {
@@ -120,7 +120,7 @@ export interface initObjFileModeParam extends initObjectBaseParam {
 }
 /** Optional properties | toFile specific ones for initSpessaSynth function */
 export type initObjectParameters =
-  | initObjectBaseParam | initObjFileModeParam
+  initObjectBaseParam & Partial<initObjFileModeParam>
 
 /** All SoX's available effects */
 export type SoxEffectNames = (
@@ -153,6 +153,7 @@ export type formatDestType =
   | typeof process.stdout
   | ChildProcessWithoutNullStreams["stdin"]
 
+/** applyExternalEffects's obj parameters */
 export interface effectsObjectParams<T = unknown> {
   /** the process to spawn, sox usually */
   program: "sox",
@@ -200,13 +201,18 @@ export interface toStdoutOptionsObject {
   index: number, res?: ServerResponse,
   options: basetoStdoutOptionsObject
 }
+/** object used for spessasynth's logging system */
 export interface spessasynthLoggingIntfc {
   info?: boolean, warning?: boolean
 }
-export interface progressBuffersIntfc {
-  amountToRender: SharedArrayBuffer,
-  renderedAmount: SharedArrayBuffer,
-  percentageDone: SharedArrayBuffer
+/**
+   object passed around from:
+   main.mts → fileWriter_worker.mts → toFile function
+*/
+export interface progressBuffersIntfc<
+  T extends SharedArrayBuffer = SharedArrayBuffer
+> {
+  amountToRender: T, renderedAmount: T, percentageDone: T
 }
 
 export interface addEventParamIntfc {
@@ -344,20 +350,25 @@ export namespace pipingFunctions {
   export type all = stdout | fileMode | serverMode
 }
 
+/** ffmpegArgs's returned object */
 export interface ffmpegArgsObj<T> {
   flac: T, mp3: T, opus: T
 }
+/** tuple returned by initSpessaSynth when onlySampleCount | onlyDuration is passed */
 export type basicMIDIRequiredTuple = [sampleCount: number, midi: BasicMIDI]
+/** getSampleCount's returned object */
 export interface getSampleCountObj {
   loopDetectedInMidi: boolean,
   durationInSeconds: number,
-  sampleCount: number
+  sampleCount: number, startFading: number | undefined
 }
+/** initSpessaSynth's returned object */
 export interface initSpessaSynthObj {
   seq: SpessaSynthSequencer, synth: SpessaSynthProcessor,
   midi: BasicMIDI,
-  sampleCount: number, durationInSeconds: number,
-  startFading?: number | false
+  sampleCount:       getSampleCountObj["sampleCount"],
+  durationInSeconds: getSampleCountObj["durationInSeconds"],
+  startFading:       getSampleCountObj["startFading"]
 }
 /** A tuple for removing values from variables */
 export type blackHoleTuple = [] & { [key: string]: void }
