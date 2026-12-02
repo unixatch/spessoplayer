@@ -92,6 +92,7 @@ export type sampleCountObjectParameters = Pick<
   | "loopAmount" | "loopStart"     | "loopEnd"
   | "loopFade"   | "loopFadeStart" | "loopFadeDuration"
 > & {
+  loopStart?: number, loopEnd?: number,
   midi: BasicMIDI
 }
 

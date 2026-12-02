@@ -424,8 +424,8 @@ async function formatManager<T extends string>({
 }
 /**
  * Calculates the sample count to use
- * @param {module:typeDefinitions~sampleCountObjectParameters} sampleCountObjectParameters
- * @return {module:typeDefinitions~getSampleCountObj} object containing loopDetectedInMidi and sampleCount
+ * @param {object} sampleCountObjectParameters
+ * @return {object} object containing loopDetectedInMidi and sampleCount
  */
 function getSampleCount({
   midi,
@@ -434,7 +434,7 @@ function getSampleCount({
   loopStart = midi.midiTicksToSeconds(midi.loop.start),
   loopEnd, hardStop,
   loopFade, loopFadeStart = 1, loopFadeDuration = 4,
-}: $_.sampleCountObjectParameters) {
+}: $_.sampleCountObjectParameters): $_.getSampleCountObj {
   // Spessasynth loop detection
   const loopDetectedInMidi = midi.loop.start > 0;
   if (loopDetectedInMidi) {
@@ -450,7 +450,7 @@ function getSampleCount({
         ? durationInSeconds - (loopEnd ?? 0)
         : loopEnd
     );
-    const durationWithoutLoopPoints = end - loopStart;
+    const durationWithoutLoopPoints = end! - loopStart;
     if (loopFade) loopAmount++
 
     durationInSeconds += durationWithoutLoopPoints * loopAmount;

@@ -49,7 +49,7 @@ export type _optionsObject<T = unknown> = Partial<{
     Just like a normal loop but at the end
     it does 1 more then immediately fades away
   */
-  loopFade: boolean,
+  loopFade: true,
   loopFadeStart: pSO<T, number>,   loopFadeDuration: pSO<T, number>,
   loopFadeInterpolation: pSO<T, string | number>, daemon: boolean
 }>;
