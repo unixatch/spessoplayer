@@ -1278,19 +1278,21 @@ async function toFile({
     hasf32le &&
     !fileOutputs[WAV_INDEX] && foLength === 2
   );
-  type tmpVars = Partial<[
-    Uint8Array,           typeof import("./wavFunctions.mts").getWavHeader,
-                          typeof import("./wavFunctions.mts").getData,
-    SpessaSynthSequencer, SpessaSynthProcessor,
-    number,               $_.initSpessaSynthObj["startFading"],
-    BasicMIDI
-  ]>
+  type maybe<T = unknown, B = 1> = B extends 1 ? T : T | undefined
+  type tmpVars<T = unknown> = [
+    Uint8Array | undefined,
+    typeof import("./wavFunctions.mts").getWavHeader | undefined,
+    typeof import("./wavFunctions.mts").getData      | undefined,
+    maybe<SpessaSynthSequencer, T>, maybe<SpessaSynthProcessor, T>,
+    maybe<number, T>,               $_.initSpessaSynthObj["startFading"],
+    BasicMIDI | undefined
+  ]
   let stdoutHeader: tmpVars[0],
-      getWavHeader: tmpVars[1], getData:          tmpVars[2],
-      seq:          tmpVars[3], synth:            tmpVars[4],
-      seqFloat:     tmpVars[3], synthFloat:       tmpVars[4],
-      sampleCount:  tmpVars[5], sampleCountFloat: tmpVars[5],
-      startFading:  tmpVars[6], midi:             tmpVars[7];
+      getWavHeader: tmpVars[1],     getData:          tmpVars[2],
+      seq:          tmpVars<1>[3],  synth:         tmpVars<1>[4],
+      seqFloat:     tmpVars[3],     synthFloat:       tmpVars[4],
+      sampleCount:  tmpVars<1>[5],  sampleCountFloat: tmpVars[5],
+      startFading:  tmpVars[6],     midi:             tmpVars[7];
   const initSpessaSynthObjParam = {
     index, ...options,
     spessasynthLogging, isToFile: true
