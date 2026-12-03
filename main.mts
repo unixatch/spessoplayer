@@ -46,8 +46,7 @@ import type {
 } from "node:child_process"
 import type { BasicMIDI } from "spessasynth_core"
 import type {
-  progressBuffersIntfc,
-  spessasynthLoggingIntfc, basicMIDIRequiredTuple
+  progressBuffersIntfc, spessasynthLoggingIntfc
 } from "./types/mainFunctions.mts"
 import type { perSongOptions } from "./types/utils.mts"
 import type * as $_ from "./types/main.mts"
@@ -182,7 +181,7 @@ if (isToStdout) {
       onlySampleCount: true,
       basicMIDIRequired: singleSong ? true : false,
       spessasynthLogging
-    }) as number | basicMIDIRequiredTuple | null;
+    });
     if (!initFunctionValue) continue;
     if (Array.isArray(initFunctionValue)) {
       [initFunctionValue, basicMidiClass] = initFunctionValue;

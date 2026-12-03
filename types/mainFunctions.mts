@@ -377,11 +377,16 @@ type cleanupPromiseType = Promise<
   (Awaited<Promise<blackHoleTuple>> | Awaited<promisesOfProgramsType[0]>)[]
 >
 /** General toStdout function's return type */
-export type toStdoutArray = [
+export type toStdoutArrayAll = [
   pipingFunction: (
     | pipingFunctions.stdout | pipingFunctions.serverMode
     | undefined
   ),
+  cleanupPromiseType
+];
+/** General toStdout function's return type */
+export type toStdoutArray = [
+  pipingFunction: Exclude<toStdoutArrayAll[0], pipingFunctions.serverMode>,
   cleanupPromiseType
 ];
 /** toStdout's return type for server mode */

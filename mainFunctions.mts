@@ -515,15 +515,18 @@ async function initSpessaSynth(obj: $_.initObjFileModeParam): Promise<
   $_.initSpessaSynthObj | null
 >
 
-/** onlySampleCount & basicMIDIRequired enabled */
+/** onlySampleCount &| basicMIDIRequired enabled */
 async function initSpessaSynth(obj: $_.initObjectBaseParam & {
-  basicMIDIRequired?: true
-}): Promise<$_.basicMIDIRequiredTuple | null>
+  onlySampleCount: true, basicMIDIRequired: boolean
+}): Promise<
+  | $_.basicMIDIRequiredTuple
+  | $_.getSampleCountObj["sampleCount"] | null
+>
 
-/** 'onlySampleCount' only enabled */
+/** onlySampleCount enabled + basicMIDIRequired's default */
 async function initSpessaSynth(obj: $_.initObjectBaseParam & {
-  basicMIDIRequired: false
-}): Promise<$_.getSampleCountObj["sampleCount"] | null>
+  onlySampleCount: true
+}): Promise<$_.basicMIDIRequiredTuple | null>
 
 /** Complete and normal, any other mode than file mode */
 async function initSpessaSynth(obj: $_.initObjectParameters): Promise<
@@ -1171,6 +1174,10 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
 async function toStdout(obj: $_.toStdoutOptionsObject & {
   res: import("node:http").ServerResponse
 }): Promise<$_.toServerArray | null> | never
+/** Normal mode */
+async function toStdout(
+  obj: $_.toStdoutOptionsObject
+): Promise<$_.toStdoutArray | null> | never
 /**
  * Reads the generated samples from spessasynth_core
  * and spits them out to stdout
@@ -1184,7 +1191,7 @@ async function toStdout(obj: $_.toStdoutOptionsObject & {
 async function toStdout({
   index, res,
   options, options: { format = "" }
-}: $_.toStdoutOptionsObject): Promise<$_.toStdoutArray | null> | never {
+}: $_.toStdoutOptionsObject): Promise<$_.toStdoutArrayAll | null> | never {
   if (!options.midiFile || !options.soundfontFile) {
     throw new ReferenceError("Missing some required files")
   }
