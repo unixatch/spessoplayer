@@ -29,7 +29,7 @@ export type serverModeOptionsKeys = "daemon"
 
 /** @internal _options public property inside the class Options */
 export type _optionsObject<T = unknown> = Partial<{
-  verboseLevel:  boolean,
+  verboseLevel:  number,
   confirmation:  boolean,                 showUsage:     boolean,
   noTable:       boolean,                 toStdout:      boolean,
   format:        string,                  fileOutputs:   string[],
