@@ -26,33 +26,57 @@ export type fileModeOptionsKeys =
 /** perSongOptions exclusive properties for server mode */
 export type serverModeOptionsKeys = "daemon"
 
-
-/** @internal _options public property inside the class Options */
-export type _optionsObject<T = unknown> = Partial<{
-  verboseLevel:  number,
-  confirmation:  boolean,                 showUsage:     boolean,
-  noTable:       boolean,                 toStdout:      boolean,
-  format:        string,                  fileOutputs:   string[],
-  noProgress:    boolean,                 progressDelay: number,
-  effects:       pSO<T, effectsListType>, maxThreads:    number,
-  loopAmount:    pSO<T, number>,          loopStart:     pSO<T, number | string>,
-  loopEnd:       pSO<T, number | string>,
-  drumsVolume:   pSO<T, number>,          volume:        pSO<T, number>,
-  /** A list of volumes per channel */
-  channelVolume: pSO<T, number[]>,        reverbVolume:  pSO<T, number>,
-  sampleRate:    pSO<T, number>,
-  /** if it should not smooth out the end */
-  hardStop:      pSO<T, boolean>,
-  /** if it uses an external program or a builtin */
-  externalEffects: pSO<T, boolean>,
-  /**
-    Just like a normal loop but at the end
-    it does 1 more then immediately fades away
-  */
-  loopFade: true,
-  loopFadeStart: pSO<T, number>,   loopFadeDuration: pSO<T, number>,
-  loopFadeInterpolation: pSO<T, string | number>, daemon: boolean
-}>;
+/** Creates an object that contains all keys set to true */
+type Booleans<T extends string> = {
+  [K in T]: true
+}
+/**
+ * Same as {@link Booleans} but also uses {@link pSO}
+ * @template {string}  T          value to pass to pSO
+ * @template {string}  TT         property names
+ * @template {boolean} [KT=false] if it's a union or not
+ */
+type Numbers<T extends string, TT extends string, KT extends boolean = false> = {
+  [K in TT]: (
+    KT extends true
+      ? pSO<T, number | string> : pSO<T, number>
+  )
+}
+/**
+ * @internal _options public property inside the class Options
+ * @template {"perSongOptions" | "allOptions"} T perSongOptions or allOptions version
+ */
+export type _optionsObject<
+  T extends "perSongOptions" | "allOptions" = "allOptions"
+> = Partial<
+  Booleans<
+    | "loopFade"
+    | "confirmation" | "showUsage"
+    | "noTable"      | "toStdout"
+    | "noProgress"   | "daemon"
+  >
+  & Numbers<T,
+    | "sampleRate" | "loopFadeInterpolation"
+    | "volume"     | "reverbVolume"  | "drumsVolume"
+    | "loopAmount" | "loopFadeStart" | "loopFadeDuration"
+  >
+  & Numbers<T, "loopStart" | "loopEnd" | "loopFadeInterpolation", true>
+  & {
+    /**
+      Just like a normal loop but at the end
+      it does 1 more then immediately fades away
+    */
+    loopFade: true,   verboseLevel:  number,
+    format:   string, fileOutputs:   string[], progressDelay: number,
+    effects:  pSO<T, effectsListType>, maxThreads:  number,
+    /** A list of volumes per channel */
+    channelVolume: pSO<T, number[]>,
+    /** if it should not smooth out the end */
+    hardStop: pSO<T, true>,
+    /** if it uses an external program or a builtin */
+    externalEffects: pSO<T, boolean>
+  }
+>;
 /** @internal only used inside Options classes and functions inside utils/ */
 export type _dynamicOptionsObject = _optionsObject & { [key: string]: any }
 
@@ -67,9 +91,7 @@ interface privateProperties {
   files: Set<string>[]
 }
 /** Options.all return type */
-export
-interface allOptions
-extends _optionsObject<"allOptions">, privateProperties {
+export interface allOptions extends _optionsObject, privateProperties {
   songIndex?: number
 }
 export
