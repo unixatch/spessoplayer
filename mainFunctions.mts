@@ -1528,13 +1528,11 @@ class Progress {
     return (
       magenta
         // Gets the full ISO format and keeps the time part
-        // @ts-ignore If PlainTime is defined, it'll never reach here
-        + (this.#date.setTime(renderedAmountNumber), this.#date)
+        + (this.#date!.setTime(renderedAmountNumber), this.#date)!
             .toISOString().substring(this.#removeAmount, 23)
       + `${normal} / ${brightMagenta}`
 
-        // @ts-ignore Same here
-        + (this.#date.setTime(this.#amountToRender[0] * 1000), this.#date)
+        + (this.#date!.setTime(this.#amountToRender[0] * 1000), this.#date)!
             .toISOString().substring(this.#removeAmount, 23)
       + `${normal} | `
     );
