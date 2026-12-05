@@ -343,7 +343,7 @@ export namespace pipingFunctions {
     ) => ReturnType<_stdout>)
     | ((
       whereToConnect: whereToConnectType,
-      end: true, noPipe: boolean
+      end: true, noPipe?: boolean
     ) => ReturnType<_stdout>)
   )
 

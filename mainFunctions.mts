@@ -1701,10 +1701,11 @@ async function startPlayer(
     if (toStdoutValue === null) return;
     const [ func, readStreamPromise ] = toStdoutValue;
 
+    type cpwns = ChildProcessWithoutNullStreams
     let stream = (
-      destination?.stdin
-        ? func?.(destination?.stdin, true)
-        : func?.(destination, true, specificRange)
+      (destination as cpwns)?.stdin
+        ? func?.((destination as cpwns)?.stdin, true)
+        : func?.(destination as typeof res, true, specificRange)
     );
     if (!specificRange) {
       await readStreamPromise
@@ -1717,7 +1718,7 @@ async function startPlayer(
     // Managing Range request
     let bytesWritten = 0, bytesDone = 0;
     const amountOfBytesToWrite = rangeEnd - rangeStart;
-    stream = stream ?? destination?.stdout;
+    stream = stream ?? (destination as cpwns)?.stdout;
 
     // Maybe manage the header
     // if it exists
