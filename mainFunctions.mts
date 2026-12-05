@@ -381,7 +381,10 @@ async function formatManager<T extends string>({
             })
           )[0].stdin;
         }
-        output ??= fs.createWriteStream(outFile as string, {fd: dryRun && fs.openSync(outFile, "r+")});
+        output ??= fs.createWriteStream(
+          outFile as string,
+          {fd: dryRun && fs.openSync(outFile as string, "r+")}
+        );
       } else {
         output = res ?? process.stdout;
         if (dryRun) output = fs.createWriteStream(dryRun, {fd: fs.openSync(dryRun, "r+")});

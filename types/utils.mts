@@ -56,7 +56,7 @@ export type _optionsObject<
     | "noProgress"   | "daemon"
   >
   & Numbers<T,
-    | "sampleRate" | "loopFadeInterpolation"
+    | "sampleRate"
     | "volume"     | "reverbVolume"  | "drumsVolume"
     | "loopAmount" | "loopFadeStart" | "loopFadeDuration"
   >
@@ -72,7 +72,7 @@ export type _optionsObject<
     /** A list of volumes per channel */
     channelVolume: pSO<T, number[]>,
     /** if it should not smooth out the end */
-    hardStop: pSO<T, true>,
+    hardStop: pSO<T, boolean>,
     /** if it uses an external program or a builtin */
     externalEffects: pSO<T, boolean>
   }
