@@ -352,8 +352,9 @@ export namespace pipingFunctions {
 }
 
 /** ffmpegArgs's returned object */
-export interface ffmpegArgsObj<T> {
-  flac: T, mp3: T, opus: T
+export interface ffmpegArgsObj<T extends string[] = string[]> {
+  flac: T, mp3: T, opus: T,
+  [key: string]: T
 }
 /** tuple returned by initSpessaSynth when onlySampleCount | onlyDuration is passed */
 export type basicMIDIRequiredTuple = [sampleCount: number, midi: BasicMIDI]

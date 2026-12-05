@@ -26,7 +26,7 @@ import type {
 } from "spessasynth_core"
 import type { Readable as ReadableClass } from "node:stream"
 import type {
-  spawn as spawnFT, ChildProcess, ChildProcessWithoutNullStreams
+  ChildProcess, ChildProcessWithoutNullStreams
 } from "node:child_process"
 
 import type { FO_CONSTANTS, loadingAnimationProcType } from "./types/cli.mts"
@@ -68,7 +68,7 @@ const midiList: BasicMIDI[] = [],
  * Simply returns an object containing
  * ffmpeg's arguments in all supported formats
  */
-function ffmpegArgs(outFile = "pipe:1", withoutBasics = false): $_.ffmpegArgsObj<string[]> {
+function ffmpegArgs(outFile = "pipe:1", withoutBasics = false): $_.ffmpegArgsObj {
   const BASIC_FFMPEG_ARGS = !withoutBasics ? [
     "-loglevel", "error",
     "-nostdin", // Necessary because of spawn and no shell
@@ -176,7 +176,7 @@ async function formatManager<T extends string>({
   /** ChildProcess case */
   function addErrorEventToDest(dest: Extract<
     $_.formatDestType, ChildProcessWithoutNullStreams["stdin"]
-  >, altThis: ChildProcessWithoutNullStreams): typeof altThis
+  >, altThis: ChildProcess): typeof altThis
   /** General case where it just returns the destination */
   function addErrorEventToDest(dest: $_.formatDestType): typeof dest
   /**
@@ -187,7 +187,7 @@ async function formatManager<T extends string>({
    * @return {Stream} destination that has been set
    */
   function addErrorEventToDest(
-    dest: $_.formatDestType, altThis?: ChildProcessWithoutNullStreams
+    dest: $_.formatDestType, altThis?: ChildProcess
   ): $_.formatDestType | typeof altThis {
     const finalDest = altThis ?? dest,
           boundFunction = streamErrorHandling.bind(finalDest),
@@ -198,7 +198,7 @@ async function formatManager<T extends string>({
         : (dest.once("error", boundFunction), finalDest)
     );
   }
-  let spawn: Awaited<typeof spawnFT> | undefined;
+  let spawn: $_.cachedModules.ChildProcess["spawn"] | undefined;
   if (format !== "wave" && format !== ""
       && Array.isArray(outFile)) {
     ({ spawn } = child_process ??= await import("node:child_process"));
@@ -209,7 +209,7 @@ async function formatManager<T extends string>({
   let pipingFunction: $_.pipingFunctions._all;
   switch (format) {
     case "wave":
-    case /^.*(?:\.wav|\.wave)$/.test(outFile as any): {
+    case /^.*(?:\.wav|\.wave)$/.test(outFile as string): {
       let doneSettingUpMsg = "Done setting up";
       if (isToFile) {
         const newName = newFileName(outFile as string, createNewFileNameAnyway);
@@ -232,7 +232,7 @@ async function formatManager<T extends string>({
             addErrorEventToDest,
             promisesOfPrograms,
             stdout: "ignore",
-            destination: outFile, effects
+            destination: outFile as string, effects
           })
         }
         if (isStdout) log(INFO_LVL, doneSettingUpMsg)
@@ -243,10 +243,10 @@ async function formatManager<T extends string>({
           outFile as string,
           {fd: dryRun && fs.openSync(outFile as string, "r+")}
         );
-        addPipingFunction((_whereToConnect: $_.whereToConnectType, end: boolean) => {
+        addPipingFunction((_whereToConnect?: $_.whereToConnectType, end?: boolean) => {
           output.write(stdoutHeader ?? "")
           addErrorEventToDest(
-            readStream
+            readStream!
               .once("error", streamErrorHandling)
               .pipe(output, { end })
           )
@@ -266,9 +266,14 @@ async function formatManager<T extends string>({
       if (!FO_CONSTANTS) {
         throw new TypeError("FO_CONSTANTS is required in this case")
       }
+      type formatsType = {
+        [key in 4 | 3 | 2]: string
+      } & {
+        [key: number | string]: string
+      }
       const formatsUsed = [],
             combinedFfmpegArgs: string[] = [];
-      const formats = {
+      const formats: formatsType = {
         [FO_CONSTANTS.OPUS_INDEX]: "opus",
         [FO_CONSTANTS.MP3_INDEX ]: "mp3",
         [FO_CONSTANTS.FLAC_INDEX]: "flac"
@@ -318,12 +323,12 @@ async function formatManager<T extends string>({
           stdoutHeader, readStream,
           addErrorEventToDest,
           promisesOfPrograms,
-          stdout: ffmpeg.stdin, effects
+          stdout: ffmpeg.stdin!, effects
         })
         log(INFO_LVL, doneSettingUpMsg)
         break;
       }
-      ffmpeg.stderr.on("data", data => {
+      ffmpeg.stderr!.on("data", data => {
         (fatalErrors ??= []).push(data.toString())
       })
       promisesOfPrograms.push(
@@ -339,11 +344,11 @@ async function formatManager<T extends string>({
       log(DEBUG_LVL, "Added ffmpeg promise")
 
       addPipingFunction(() => {
-        ffmpeg.stdin.write(stdoutHeader)
+        ffmpeg.stdin!.write(stdoutHeader)
         addErrorEventToDest(
-          readStream
+          readStream!
             .once("error", streamErrorHandling)
-            .pipe(ffmpeg.stdin),
+            .pipe(ffmpeg.stdin!),
           ffmpeg
         )
       })
@@ -351,7 +356,7 @@ async function formatManager<T extends string>({
       break;
     }
     case "pcm": case "s16le": case "f32le":
-    case /^.*\.(?:s16le|f32le|pcm)$/.test(outFile as any): {
+    case /^.*\.(?:s16le|f32le|pcm)$/.test(outFile as string): {
       if (isToFile) {
         const newName = newFileName(outFile as string, createNewFileNameAnyway);
         fileOutputs![fileOutputs!.indexOf(outFile as string)] = newName;
@@ -372,7 +377,7 @@ async function formatManager<T extends string>({
                 format === "s16le" || format === "pcm"
                   ? "s16" : "f32"
               ),
-              destination: outFile, effects
+              destination: outFile as string, effects
             })
           )[0].stdin;
         }
@@ -387,7 +392,7 @@ async function formatManager<T extends string>({
           : "Done setting up pcm outFile" + ((dryRun) ? " in dry run mode" : "")
       )
       addPipingFunction((whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
-        const rawStream: $_.readStreamType = rawReadStream ?? readStream;
+        const rawStream = rawReadStream ?? readStream;
         if (noPipe) return addErrorEventToDest(
           readStream.once("error", streamErrorHandling)
         );
