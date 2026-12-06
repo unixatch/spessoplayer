@@ -25,6 +25,10 @@ export type fileModeOptionsKeys =
   | "fileOutputs" | "noProgress" | "progressDelay" | "showUsage"
 /** perSongOptions exclusive properties for server mode */
 export type serverModeOptionsKeys = "daemon"
+/** Available file formats */
+export type formats =
+  | ("pcm" | "s16le")     | "f32le"
+  | ("wav" | "wave" | "") | "flac"  | "mp3"   | "opus"
 
 /** Creates an object that contains all keys set to true */
 type Booleans<T extends string> = {
@@ -67,7 +71,7 @@ export type _optionsObject<
       it does 1 more then immediately fades away
     */
     loopFade: true,   verboseLevel:  number,
-    format:   string, fileOutputs:   string[], progressDelay: number,
+    format:  formats, fileOutputs:   string[], progressDelay: number,
     effects:  pSO<T, effectsListType>, maxThreads:  number,
     /** A list of volumes per channel */
     channelVolume: pSO<T, number[]>,

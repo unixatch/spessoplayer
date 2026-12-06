@@ -10,7 +10,7 @@ import type {
   loadingAnimationProcType, loadingAnimationCleanupFuncType
 } from "./cli.mts"
 import type {
-  perSongOptions, dryRunType,
+  formats, perSongOptions, dryRunType,
   nonSpecificProperties, fileModeOptionsKeys, serverModeOptionsKeys
 } from "./utils.mts"
 import type {
@@ -58,7 +58,7 @@ export type readStreamType<T = "normal"> = (
 /** General properties for formatManager */
 type formatObjectBase<T = unknown> = {
   /** core stream that interacts with spessasynth */
-  readStream?: readStreamType<T>, format?: string | true,
+  readStream?: readStreamType<T>, format?: formats | true,
   dryRun?: dryRunType,            effects?: effectsListType,
   stdoutHeader?: ReturnType<typeof getWavHeader>,
   promisesOfPrograms: promisesOfProgramsType,
