@@ -5,7 +5,7 @@ type pSO<T = string, V = unknown> = (
   T extends "perSongOptions"
     ? V : V[]
 )
-export type ExtractSetType<T extends Set<any> | Set<any>[]> = (
+export type ExtractSetType<T extends Set<string> | Set<string>[]> = (
   T extends Set<infer Type> | Set<infer Type>[]
     ? Type : never
 )
