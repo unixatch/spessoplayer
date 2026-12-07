@@ -163,7 +163,7 @@ if (colorDepth === 24) {
     ],
   })
 }
-// @ts-ignore it's fine and intended
+// @ts-expect-error it's fine and intended
 delete colors.modify;
 Object.assign(global, colors)
 

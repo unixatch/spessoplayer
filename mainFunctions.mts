@@ -592,8 +592,8 @@ async function initSpessaSynth({
   let midi: BasicMIDI;
   try {
     midi = (
-      (onlyDuration || isToFile)    // @ts-ignore
-        ? BasicMIDI.fromArrayBuffer(fs.readFileSync(midiFile)) // @ts-ignore
+      (onlyDuration || isToFile)    // @ts-expect-error node's Buffers in this way don't cause issues
+        ? BasicMIDI.fromArrayBuffer(fs.readFileSync(midiFile)) // @ts-expect-error
         : midiList[index] ??= BasicMIDI.fromArrayBuffer(fs.readFileSync(midiFile))
     );
   } catch (error) {
@@ -694,7 +694,7 @@ async function initSpessaSynth({
   // it's a reference and not a copy next time
   if (Buffer.isBuffer(soundFontList[indexOfGroup])
       || soundFontList[indexOfGroup] instanceof SharedArrayBuffer) {
-    try {                                                           // @ts-ignore
+    try {                                                           // @ts-expect-error
       soundFontList[indexOfGroup] = SoundBankLoader.fromArrayBuffer(soundFontList[indexOfGroup]);
     } catch (error) {
       return prettyLogSpessaSynthErrors(

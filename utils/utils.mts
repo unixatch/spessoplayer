@@ -520,7 +520,7 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
     if (oldSize === groups[index].size) return;
     const length = this.#listOfSongs.length;
     this.#listOfSongs.push(index, string, stringWithoutExt)
-    // @ts-ignore stringWithoutExt since it's managed like that
+    // @ts-expect-error stringWithoutExt since it's managed like that
     this.#listOfSongs[stringWithoutExt] = this.#listOfSongs[length];
   }
   /**
@@ -626,10 +626,10 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
       true
     );
     return (
-      // @ts-ignore indexOfGroup being false since
-      //            it doesn't matter in this case anyway,
-      //            it'll just return false
-      //            (undefined > 1 === false)
+      // @ts-expect-error indexOfGroup being false since
+      //                  it doesn't matter in this case anyway,
+      //                  it'll just return false
+      //                  (undefined > 1 === false)
       files[indexOfGroup]?.size > 1
       && indexOfGroup === lastIndex
     );
@@ -647,7 +647,7 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
       return (indexOfGroup !== undefined) ? indexOfGroup : false;
     };
     const midiSearch = () => {
-      // @ts-ignore name since it's managed like that
+      // @ts-expect-error name since it's managed like that
       const indexOfName = this.#listOfSongs[name];
       return (indexOfName !== undefined) ? indexOfName : false;
     };

@@ -53,7 +53,7 @@ if (!process.argv.includes("--verbose")) {
     realTest.once("exit", resolve)
     realTest.once("error", reject)
   })
-    // @ts-ignore since it's basically guaranteed to use it
+    // @ts-expect-error since it's basically guaranteed to use it
     .then(process.exit)
     .catch(error => {
       console.error(error)

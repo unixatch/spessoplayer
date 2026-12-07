@@ -269,7 +269,7 @@ if (isToStdout) {
   process.exit()
 }
 
-if (!isToStdout && !(isToFile!?.length > 0)) {
+if (!isToStdout && !(isToFile?.length! > 0)) {
   if (dryRun) {
     console.error(
       formatStrings.warningText,
