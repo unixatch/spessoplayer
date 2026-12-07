@@ -52,38 +52,41 @@ export type promisesOfProgramsType = Promise<void | number>[]
 */
 export type readStreamType<T = "normal"> = (
   T extends "fileMode"
-    ? InstanceType<typeof Readable> | boolean
+    ? InstanceType<typeof Readable> | undefined
     : InstanceType<typeof Readable>
 );
 /** General properties for formatManager */
-type formatObjectBase<T = unknown> = {
-  /** core stream that interacts with spessasynth */
-  readStream?: readStreamType<T>, format?: formats | true,
-  dryRun?: dryRunType,            effects?: effectsListType,
+type formatObjectBase = {
+  format?: formats | true,
+  dryRun?: dryRunType,     effects?: effectsListType,
   stdoutHeader?: ReturnType<typeof getWavHeader>,
-  promisesOfPrograms: promisesOfProgramsType,
-  [key: string]: any
+  promisesOfPrograms: promisesOfProgramsType
+}
+export interface formatObjectStdout extends formatObjectBase {
+  /** core stream that interacts with spessasynth */
+  readStream: readStreamType
 }
 /** Server only properties for formatManager */
-interface formatObjectServer extends formatObjectBase {
+export type formatObjectServer = formatObjectBase & Partial<{
   res: ServerResponse
-}
+}>
 /** File mode only properties for formatManager */
-interface formatObjectFileMode
-extends formatObjectBase, Required<Pick<perSongOptions, "fileOutputs">> {
+export type formatObjectFileMode = formatObjectBase & {
+  fileOutputs: perSongOptions["fileOutputs"],
   createNewFileNameAnyway: toFileObject["createNewFileNameAnyway"],
   /** Same as readStream but for PCM-style audio output */
-  rawReadStream?: readStreamType,
-  FO_CONSTANTS?: toFileObject["FO_CONSTANTS"],
+  rawReadStream: readStreamType<"fileMode">,
+  FO_CONSTANTS: toFileObject["FO_CONSTANTS"] | undefined,
   outFile: string | number[]
 }
 /**
   General & player mode | file mode
   for formatManager's object parameter
 */
-export type formatObjectParameters<T = unknown> =
-  | formatObjectBase<T> | formatObjectServer | formatObjectFileMode
-
+export type formatObjectParameters =
+  formatObjectServer & Partial<formatObjectFileMode> & {
+    readStream: readStreamType | undefined
+  }
 
 /** getSampleCount's object parameter */
 export type sampleCountObjectParameters = Pick<

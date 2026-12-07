@@ -94,8 +94,23 @@ function ffmpegArgs(outFile = "pipe:1", withoutBasics = false): $_.ffmpegArgsObj
     ])
   };
 }
+async function formatManager(obj: $_.formatObjectFileMode & {
+  readStream: $_.readStreamType<"fileMode">
+}): Promise<
+  $_.pipingFunctions.fileMode
+>
+/** Server only properties for formatManager */
+async function formatManager(obj: $_.formatObjectServer & {
+  readStream: $_.readStreamType
+}): Promise<
+  $_.pipingFunctions.serverMode
+>
+/** Stdout mode */
+async function formatManager(obj: $_.formatObjectStdout): Promise<
+  $_.pipingFunctions.stdout
+>
 /** Manager for all type of formats */
-async function formatManager<T extends string>({
+async function formatManager({
   format = true,
   readStream, rawReadStream,
   res, dryRun,
@@ -104,7 +119,7 @@ async function formatManager<T extends string>({
   stdoutHeader,
   promisesOfPrograms,
   outFile
-}: $_.formatObjectParameters<T>): Promise<$_.pipingFunctions.all | undefined> | never {
+}: $_.formatObjectParameters): Promise<$_.pipingFunctions.all> | never {
   if (readStream === undefined && rawReadStream === undefined) {
     throw new TypeError(
       `One of:
@@ -1380,23 +1395,25 @@ async function toFile({
     })
   );
   let promisesOfPrograms: $_.promisesOfProgramsType | undefined = [],
-      pipingFunctions: ($_.fileModePipingFunction | undefined)[] | undefined = [];
+      pipingFunctions: ($_.pipingFunctions.fileMode | undefined)[] | undefined = [];
   const addFunction = async (outFile?: string | FO_CONSTANTS): Promise<void> => {
     const isf32le = (outFile as string | undefined)?.endsWith(".f32le");
     pipingFunctions!.push(
-      await formatManager<"fileMode">({
-        readStream:    isf32le || readStream,
-        rawReadStream: isf32le ? rawReadStream : undefined,
+      await formatManager({
+        readStream:    isf32le ? undefined     : readStream as $_.readStreamType,
+        rawReadStream: isf32le ? rawReadStream as $_.readStreamType :  undefined,
         ...options,
         createNewFileNameAnyway,
         stdoutHeader,
-        promisesOfPrograms,
+        promisesOfPrograms: promisesOfPrograms!,
         FO_CONSTANTS: !outFile ? FO_CONSTANTS : undefined,
-        outFile: outFile ?? (
+        outFile: outFile as string | undefined ?? (
           outFile = {...FO_CONSTANTS},
+          // @ts-expect-error
           delete outFile.WAV_INDEX,
+          // @ts-expect-error
           delete outFile.RAW_INDEX,
-          Object.values(outFile)
+          Object.values(outFile) as number[]
         )
       })
     )
