@@ -22,14 +22,14 @@
 interface modifyObject {
   escape: string, colorsToUse: string[][]
 }
-/** satisfier of xolors object */
-type colorsObjType = Record<string, string | Function> & {
-  modify(obj: modifyObject): void
-}
+/** Replaces the existing color scheme with the better one */
+type modifyFuncType = ((obj: modifyObject) => void)
+/** satisfier of colors object */
+type colorsObjType = Record<string, string | modifyFuncType>
 
 const esc = "\x1b[";
 const colors = {
-  /** Replaces the existing color scheme with the better one */
+  /** See {@link modifyFuncType} */
   modify({escape, colorsToUse}) {
     for (const [property, sequenceCode] of colorsToUse.values()) {
       this[property] = (
