@@ -114,8 +114,17 @@ export interface UnwantedNonZeroErrorExtras {
   exitCode: number,
   stdout?: string[], stderr?: string[]
 }
-export type boundFunctionLessFirstArg<T extends (...args: any) => any> = (
+
+/** The representation of a normal arrow function with a rest argument */
+type restFunction = (...args: any) => any
+
+/** Remove the first argument of a function (usually used for bound functions) */
+export type boundFunctionLessFirstArg<T extends restFunction> = (
   T extends (ignored: infer _, ...args: infer P) => any
     ? (...args: P) => ReturnType<T> : never
+);
+/** Add `this` context type to a function */
+export type AddThis<T extends restFunction, U extends object> = (
+  (this: U, ...args: Parameters<T>) => ReturnType<T>
 );
 

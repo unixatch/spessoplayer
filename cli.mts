@@ -26,7 +26,7 @@ import {
   fromInstant,
   log, Options, sep
 } from "./utils/utils.mts"
-import type { boundFunctionLessFirstArg } from "./types/utils.mts"
+import type { boundFunctionLessFirstArg, AddThis } from "./types/utils.mts"
 import type { MainOptions } from "./utils/classes.mts"
 import type * as $_ from "./types/cli.mts"
 import type { ChildProcess, SpawnSyncReturns } from "node:child_process"
@@ -609,7 +609,7 @@ const actUpOnPassedArgs = async (
         }
         setVolumeParameter(
           "reverb-volume", nextArg, lastIndex,
-          Options.reverbVolume
+          Options.reverbVolume as setVolumeFuncType
         )
         i++; break;
       }
@@ -1379,6 +1379,15 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
   )
   process.exit(1)
 }
+/** setVolumeParameter's func paramater type */
+type setVolumeFuncType = AddThis<
+  | typeof Options.reverbVolume
+  | boundFunctionLessFirstArg<
+    | typeof Options.addIndexedNumberValue
+    | typeof Options.addIndexedArrayValue
+  >,
+  typeof Options
+>
 /**
  * Sets a volume parameter
  * @param {String}   name name of the parameter
@@ -1386,7 +1395,7 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
  */
 const setVolumeParameter = (
   name: string, arg: string,
-  lastIndex: string | undefined, func: Function
+  lastIndex: string | undefined, func: setVolumeFuncType
 ): void | never => {
   let chanVolArray: number[] | [] | undefined,
       chanVolIndex: number   | undefined;
