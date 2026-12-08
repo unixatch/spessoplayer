@@ -230,7 +230,9 @@ if (isToStdout) {
   for (let i = songIndex; i < amountOfSongs; ++i) {
     const options = perSongOptions[i];
     if (!options) continue;
-    const toStdoutValue = await toStdout({ index: i, options });
+    const toStdoutValue = await toStdout({
+      index: i, options, spessasynthLogging
+    });
     if (toStdoutValue === null) continue;
     const [ func, promise ] = toStdoutValue;
     const isLastSong = i === amountOfSongs-1;

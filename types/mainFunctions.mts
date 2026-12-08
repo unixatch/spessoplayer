@@ -203,7 +203,8 @@ export type basetoStdoutOptionsObject = BetterOmit<
 /** toStdout's object argument */
 export interface toStdoutOptionsObject {
   index: number, res?: ServerResponse,
-  options: basetoStdoutOptionsObject
+  options: basetoStdoutOptionsObject,
+  spessasynthLogging: spessasynthLoggingIntfc
 }
 /** object used for spessasynth's logging system */
 export interface spessasynthLoggingIntfc {

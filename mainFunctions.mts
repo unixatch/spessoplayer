@@ -1213,14 +1213,17 @@ async function toStdout(
  */
 async function toStdout({
   index, res,
-  options, options: { format = "" }
+  options, options: { format = "" },
+  spessasynthLogging
 }: $_.toStdoutOptionsObject): Promise<$_.toStdoutArrayAll | null> | never {
   if (!options.midiFile || !options.soundfontFile) {
     throw new ReferenceError("Missing some required files")
   }
   log(INFO_LVL, "Started toStdout")
 
-  const initSpessaSynthObj = await initSpessaSynth({ index, ...options });
+  const initSpessaSynthObj = await initSpessaSynth({
+    index, ...options, spessasynthLogging
+  });
   if (initSpessaSynthObj === null) return null;
   let {
     seq, synth, sampleCount, startFading
@@ -1713,7 +1716,7 @@ async function startPlayer(
 
     const toStdoutValue = await toStdout({
       index: realIndex,
-      options, res
+      options, res, spessasynthLogging
     });
     if (toStdoutValue === null) return;
     const [ func, readStreamPromise ] = toStdoutValue;
