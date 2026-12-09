@@ -893,7 +893,6 @@ async function applyExternalEffects<T extends string>(
   )
   if (stdoutHeader && !rawMode) sox.stdin.write(stdoutHeader)
   addErrorEventToDest?.(
-    // @ts-expect-error since it's all optional
     readStream?.pipe?.(sox.stdin)
       ?? sox.stdin
   )
@@ -1121,13 +1120,13 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
       const bufferSize = Math.min(BUFFER_SIZE, sampleCount - filledSamples);
       if (loopFade) loopFadeBlock: {
         if (synth.systemParameters.gain <= .001 || (
-              seq.midiData.duration.toPrecision(3) === seq.currentTime.toPrecision(3)
+              seq.midiData!.duration.toPrecision(3) === seq.currentTime.toPrecision(3)
               && !seq.loopCount
            )) {
           return this.push(null);
         }
 
-        if (filledSamples < startFading) break loopFadeBlock;
+        if (filledSamples < startFading!) break loopFadeBlock;
         // Start of fade
         synth.setSystemParameter("gain", calculateFade())
       }
@@ -1148,6 +1147,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
           systemParameters.reverbGain     = 0;
           systemParameters.effectsEnabled = true;
         }
+        // @ts-expect-error sample_rate being undefined is fine
         smoothEndingAmount ??= sample_rate < 15000 ? 1 : 1.78;
         if (reverbGain < smoothEndingAmount) {
           systemParameters.delayGain = (
@@ -1172,7 +1172,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
         if (doNotRepeat) break toFileTextRendering;
         setRenderedAmount(progress)
         progress.updateProgress(
-          (progress.renderedAmount / progress.amountToRender) * 100,
+          (progress.renderedAmount! / progress.amountToRender) * 100,
           "percentageDone"
         )
       }
