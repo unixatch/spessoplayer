@@ -389,7 +389,8 @@ async function formatManager({
               addErrorEventToDest,
               promisesOfPrograms,
               rawMode: (
-                format === "s16le" || format === "pcm"
+                (outFile as string).endsWith(".s16le") ||
+                (outFile as string).endsWith(".pcm")
                   ? "s16" : "f32"
               ),
               destination: outFile as string, effects
@@ -412,10 +413,10 @@ async function formatManager({
       addPipingFunction((whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
         const rawStream = rawReadStream ?? readStream;
         if (noPipe) return addErrorEventToDest(
-          readStream.once("error", streamErrorHandling)
+          readStream!.once("error", streamErrorHandling)
         );
         addErrorEventToDest(
-          rawStream
+          rawStream!
             .once("error", streamErrorHandling)
             .pipe(whereToConnect ?? output, { end })
         )
@@ -432,10 +433,10 @@ async function formatManager({
         type _destType = import("node:http").ServerResponse | typeof whereToConnect
         const destination: _destType = res ?? whereToConnect;
         if (noPipe) return addErrorEventToDest(
-          readStream.once("error", streamErrorHandling)
+          readStream!.once("error", streamErrorHandling)
         );
         addErrorEventToDest(
-          readStream
+          readStream!
             .once("error", streamErrorHandling)
             .pipe(destination, { end })
         )
