@@ -1494,16 +1494,16 @@ class Progress {
     | undefined;
 
   /** Seconds or milliseconds? */
-  #toSecondsN:  1 | 1000 =  PlainTime ?    1 : 1000;
+  readonly #toSecondsN:  1 | 1000 =  PlainTime ?    1 : 1000;
 
   /** Seconds or milliseconds? */
-  #hourN: 3600 | 3600000 =  PlainTime ? 3600 : 3600000;
+  readonly #hourN: 3600 | 3600000 =  PlainTime ? 3600 : 3600000;
 
   /** Amount to remove without hours */
-  #hourLessYes: 3 | 14   =  PlainTime ?    3 : 14;
+  readonly #hourLessYes: 3 | 14   =  PlainTime ?    3 : 14;
 
   /** Amount to remove with hours included */
-  #hourLessNo:  0 | 11   =  PlainTime ?    0 : 11;
+  readonly #hourLessNo:  0 | 11   =  PlainTime ?    0 : 11;
 
   /** Creates a partial or complete Progress class */
   constructor(
