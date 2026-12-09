@@ -29,7 +29,7 @@ import {
 import type { boundFunctionLessFirstArg, AddThis } from "./types/utils.mts"
 import type { MainOptions } from "./utils/classes.mts"
 import type * as $_ from "./types/cli.mts"
-import type { ChildProcess, SpawnSyncReturns } from "node:child_process"
+import type { SpawnSyncReturns } from "node:child_process"
 
 type optionsFuncType = typeof MainOptions.addIndexedNumberValue
 
@@ -224,7 +224,7 @@ const actUpOnPassedArgs = async (
     await uninstall()
     process.exit()
   }
-  let loadingAnimation: $_.loadingAnimationProcType,
+  let loadingAnimation:            $_.loadingAnimationProcType,
       loadingAnimationCleanupFunc: $_.loadingAnimationCleanupFuncType;
   if (!isVerboseLevelSet) loadingAnimationBlock: {
     const isWindows  = process.platform === "win32",
