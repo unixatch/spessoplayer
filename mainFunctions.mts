@@ -1466,17 +1466,43 @@ async function toFile({
  * A class that rappresents the toFile progress
  */
 class Progress {
-  public amountOfSongs;
-  #renderedAmount;
-  #amountToRender;
-  #percentageDone;
-  #date;
-  #index;
-  #removeAmount: number | undefined;
-  #toSecondsN  = PlainTime ? 1    : 1000;
-  #hourN       = PlainTime ? 3600 : 3600000;
-  #hourLessYes = PlainTime ? 3 : 14;
-  #hourLessNo  = PlainTime ? 0 : 11;
+  /** Total count of songs available */
+  public amountOfSongs: ConstructorParameters<typeof Progress>[0];
+
+  /** Rendered amount of seconds as float */
+  #renderedAmount: Float32Array<$_.progressBuffersIntfc["renderedAmount"]>;
+
+  /** Total amount of seconds to render */
+  #amountToRender: Float32Array<$_.progressBuffersIntfc["amountToRender"]>;
+
+  /** Basically {@link $_.progressBuffersIntfc.renderedAmount} but as a float percentage */
+  #percentageDone: Float32Array<$_.progressBuffersIntfc["percentageDone"]>;
+
+  /** A normal Date class that could be used inside {@link Progress.updateProgress} */
+  #date: Date | undefined;
+
+  /** song's index */
+  #index: ConstructorParameters<typeof Progress>[1];
+
+  /**
+    Start amount of characters to remove from the time format,
+    used inside {@link Progress.updateProgress}
+  */
+  #removeAmount:
+    | (typeof this.#hourLessYes | typeof this.#hourLessNo)
+    | undefined;
+
+  /** Seconds or milliseconds? */
+  #toSecondsN:  1 | 1000 =  PlainTime ?    1 : 1000;
+
+  /** Seconds or milliseconds? */
+  #hourN: 3600 | 3600000 =  PlainTime ? 3600 : 3600000;
+
+  /** Amount to remove without hours */
+  #hourLessYes: 3 | 14   =  PlainTime ?    3 : 14;
+
+  /** Amount to remove with hours included */
+  #hourLessNo:  0 | 11   =  PlainTime ?    0 : 11;
 
   /** Creates a partial or complete Progress class */
   constructor(
@@ -1591,7 +1617,7 @@ class Progress {
     this.#amountToRender[0] += newNumber;
   }
   /** Gives the amount of minutes to render */
-  get amountToRender(): number | undefined {
+  get amountToRender(): number | 0 {
     return this.#amountToRender[0];
   }
   /** Gives the amount of minutes rendered */
