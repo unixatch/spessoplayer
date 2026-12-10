@@ -1175,7 +1175,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
         if (doNotRepeat) break toFileTextRendering;
         setRenderedAmount(progress)
         progress.updateProgress(
-          (progress.renderedAmount! / progress.amountToRender) * 100,
+          (progress.renderedAmount / progress.amountToRender) * 100,
           "percentageDone"
         )
       }
@@ -1537,10 +1537,12 @@ class Progress {
     if (!PlainTime) this.#date = new Date(0);
   }
   /** Do the sum of all numbers in the array */
-  #sum(array: Float32Array): undefined | number {
-    if (this.#index !== undefined) return;
+  #sum(array: Float32Array): number | never {
+    if (!this.amountOfSongs) {
+      throw new TypeError("amountOfSongs is needed to do the sum of all")
+    }
     let sumOfAll = 0;
-    for (let i = 0; i <= this.amountOfSongs!; ++i) {
+    for (let i = 0; i <= this.amountOfSongs; ++i) {
       const number = array[i];
       if (number) sumOfAll += number;
     }
@@ -1550,18 +1552,22 @@ class Progress {
    * Gives the percentage done only
    * if it has the necessary informations
    */
-  get percentageText(): undefined | string {
-    if (this.#index !== undefined) return;
+  get percentageText(): string | never {
+    if (this.#index !== undefined) {
+      throw new TypeError("percentageText must only be used in the main thread")
+    }
     return yellow + (
-      this.#sum(this.#percentageDone)!.toFixed(2)
+      this.#sum(this.#percentageDone).toFixed(2)
     ) + normal + "%";
   }
   /**
    * Gives the amount of minutes rendered
    * alongside the total to do only if it has the necessary informations
    */
-  get minutesRenderedText(): undefined | string {
-    if (this.#index !== undefined) return;
+  get minutesRenderedText(): string | never {
+    if (this.#index !== undefined) {
+      throw new TypeError("minutesRenderedText must only be used in the main thread")
+    }
 
     this.#removeAmount ??= (
       (this.#amountToRender[0] * this.#toSecondsN) < this.#hourN
@@ -1608,7 +1614,7 @@ class Progress {
    */
   updateProgress(newNumber: number, typeOfArray = "renderedAmount"): void | never {
     if (this.#index === undefined) {
-      throw new TypeError("Can't update with full shared array")
+      throw new TypeError("song's index is required to update the progress")
     }
 
     switch (typeOfArray) {
@@ -1628,9 +1634,11 @@ class Progress {
   get amountToRender(): number | 0 {
     return this.#amountToRender[0];
   }
-  /** Gives the amount of minutes rendered */
-  get renderedAmount(): number | undefined {
-    if (this.#index === undefined) return;
+  /** Gives the amount of minutes rendered of a song */
+  get renderedAmount(): number | never {
+    if (this.#index === undefined) {
+      throw new TypeError("song's index is required to get the rendered amount")
+    }
     return this.#renderedAmount[this.#index];
   }
 }
