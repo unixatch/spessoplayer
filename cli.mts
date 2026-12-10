@@ -26,12 +26,8 @@ import {
   fromInstant,
   log, Options, sep
 } from "./utils/utils.mts"
-import type { boundFunctionLessFirstArg, AddThis } from "./types/utils.mts"
-import type { MainOptions } from "./utils/classes.mts"
 import type * as $_ from "./types/cli.mts"
 import type { SpawnSyncReturns } from "node:child_process"
-
-type optionsFuncType = typeof MainOptions.addIndexedNumberValue
 
 function endsWithSupportedExtension(arg: string) {
   return (
@@ -313,10 +309,12 @@ const actUpOnPassedArgs = async (
     Options.addIndexedStringValue("fileOutputs", index, arg)
     log(INFO_LVL, "Set file output to " + type)
   };
+  /** {@link setLoopParameter}'s func parameter type */
   type setLoopParameterFunc =
     | typeof setLoopParameterValue
     | typeof setLoopParameterTimeValue
     | typeof setLoopFadeInterpolation
+  /** Narrower {@link setLoopParameterFunc} */
   type setLoopParameterOptionsFunc =
     | typeof setLoopParameterValue | typeof setLoopParameterTimeValue
   /**
@@ -331,7 +329,7 @@ const actUpOnPassedArgs = async (
   const setLoopParameter = (
     name: string, nextArg: string, func: setLoopParameterFunc,
     nameRequired?: boolean,
-    optionsFunc?: boundFunctionLessFirstArg<optionsFuncType>
+    optionsFunc?: $_optionsFuncType
   ): ReturnType<typeof func> | void => {
     loopExists ??= testFunctions.loop(newArgumentsSet);
     if (!loopExists) {
@@ -342,7 +340,7 @@ const actUpOnPassedArgs = async (
       nameRequired
         ? (func as setLoopParameterOptionsFunc).call(undefined,
           name, nextArg, lastIndex,
-          optionsFunc as boundFunctionLessFirstArg<optionsFuncType>
+          optionsFunc as $_optionsFuncType
         )
         : (func as typeof setLoopFadeInterpolation)(nextArg, lastIndex)
     );
@@ -609,7 +607,7 @@ const actUpOnPassedArgs = async (
         }
         setVolumeParameter(
           "reverb-volume", nextArg, lastIndex,
-          Options.reverbVolume as setVolumeFuncType
+          Options.reverbVolume as $_setVolumeFuncType
         )
         i++; break;
       }
@@ -1051,7 +1049,7 @@ const invalidNumberString       = "isn't a valid number",
 const setLoopParameterValue = (
   name: string, arg: string,
   lastIndex: string | undefined,
-  func: boundFunctionLessFirstArg<optionsFuncType>
+  func: $_optionsFuncType
 ): void | never => {
   const argInfos = getArgInfos(arg, lastIndex);
   const { lastIndexNumber, lastIndexString } = argInfos;
@@ -1143,7 +1141,7 @@ const setLoopFadeInterpolation = (arg: string, lastIndex?: string): void | never
 const setLoopParameterTimeValue = (
   name: string, arg: string,
   lastIndex: string | undefined,
-  func: boundFunctionLessFirstArg<optionsFuncType>
+  func: $_optionsFuncType
 ): void | never => {
   const {
     number, lastIndexNumber, lastIndexString
@@ -1379,15 +1377,6 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
   )
   process.exit(1)
 }
-/** setVolumeParameter's func paramater type */
-type setVolumeFuncType = AddThis<
-  | typeof Options.reverbVolume
-  | boundFunctionLessFirstArg<
-    | typeof Options.addIndexedNumberValue
-    | typeof Options.addIndexedArrayValue
-  >,
-  typeof Options
->
 /**
  * Sets a volume parameter
  * @param {String}   name name of the parameter
@@ -1395,7 +1384,7 @@ type setVolumeFuncType = AddThis<
  */
 const setVolumeParameter = (
   name: string, arg: string,
-  lastIndex: string | undefined, func: setVolumeFuncType
+  lastIndex: string | undefined, func: $_setVolumeFuncType
 ): void | never => {
   let chanVolArray: number[] | [] | undefined,
       chanVolIndex: number   | undefined;

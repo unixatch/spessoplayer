@@ -1,4 +1,24 @@
 import type { ChildProcess } from "node:child_process"
+import type { Options } from "../utils/utils.mts"
+import type { MainOptions } from "../utils/classes.mts"
+import type { AddThis, boundFunctionLessFirstArg } from "./utils.mts"
+
+declare module "../cli.mts" {
+  /** {@link MainOptions.addIndexedNumberValue} without `name` parameter */
+  type $_optionsFuncType = boundFunctionLessFirstArg<
+    typeof MainOptions.addIndexedNumberValue
+  >
+
+  /** setVolumeParameter's func paramater type */
+  type $_setVolumeFuncType = AddThis<
+    | typeof Options.reverbVolume
+    | boundFunctionLessFirstArg<
+      | typeof Options.addIndexedNumberValue
+      | typeof Options.addIndexedArrayValue
+    >,
+    typeof Options
+  >
+}
 
 export type doneFileList = { [key: string]: symbol }
 /** The main object used for detecting same basename groups */
