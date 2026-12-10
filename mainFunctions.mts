@@ -1471,15 +1471,21 @@ class Progress {
   public amountOfSongs: ConstructorParameters<typeof Progress>[0];
 
   /** Rendered amount of seconds as float */
-  #renderedAmount: Float32Array<$_.progressBuffersIntfc["renderedAmount"]>;
+  #renderedAmount: $_renderedAmount;
 
   /** Total amount of seconds to render */
-  #amountToRender: Float32Array<$_.progressBuffersIntfc["amountToRender"]>;
+  #amountToRender: $_amountToRender;
 
-  /** Basically {@link $_.progressBuffersIntfc.renderedAmount} but as a float percentage */
-  #percentageDone: Float32Array<$_.progressBuffersIntfc["percentageDone"]>;
+  /**
+    Basically {@link $_.progressBuffersIntfc.renderedAmount} but
+    as a float percentage
+  */
+  #percentageDone: $_percentageDone;
 
-  /** A normal Date class that could be used inside {@link Progress.updateProgress} */
+  /**
+    A normal Date class that
+    could be used inside {@link Progress.updateProgress}
+  */
   #date: Date | undefined;
 
   /** song's index */
@@ -1489,21 +1495,19 @@ class Progress {
     Start amount of characters to remove from the time format,
     used inside {@link Progress.updateProgress}
   */
-  #removeAmount:
-    | (typeof this.#hourLessYes | typeof this.#hourLessNo)
-    | undefined;
+  #removeAmount: $_removeAmount;
 
-  /** Seconds or milliseconds? */
-  readonly #toSecondsN:  1 | 1000 =  PlainTime ?    1 : 1000;
+  /** Seconds: in seconds or milliseconds? */
+  readonly #toSecondsN:  $_toSecondsN  = PlainTime ? 1 : 1000;
 
-  /** Seconds or milliseconds? */
-  readonly #hourN: 3600 | 3600000 =  PlainTime ? 3600 : 3600000;
+  /** Hours: in seconds or milliseconds? */
+  readonly #hourN:       $_hourN       = PlainTime ? 3600 : 3600000;
 
   /** Amount to remove without hours */
-  readonly #hourLessYes: 3 | 14   =  PlainTime ?    3 : 14;
+  readonly #hourLessYes: $_hourLessYes = PlainTime ? 3 : 14;
 
   /** Amount to remove with hours included */
-  readonly #hourLessNo:  0 | 11   =  PlainTime ?    0 : 11;
+  readonly #hourLessNo:  $_hourLessNo  = PlainTime ? 0 : 11;
 
   /** Creates a partial or complete Progress class */
   constructor(

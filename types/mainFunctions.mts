@@ -19,6 +19,23 @@ import type {
 import type { Writable, Readable } from "node:stream"
 import type fs from "node:fs"
 
+/**
+  Additional types for {@link Progress} class,
+  for descriptions see the implementation
+*/
+declare module "../mainFunctions.mts" {
+  type $_hourLessYes = 3 | 14
+  type $_hourLessNo  = 0 | 11
+  type $_removeAmount = $_hourLessYes | $_hourLessNo | undefined
+
+  type $_hourN      = 3600 | 3600000
+  type $_toSecondsN =    1 | 1000
+
+  type $_renderedAmount = Float32Array<progressBuffersIntfc["renderedAmount"]>
+  type $_amountToRender = Float32Array<progressBuffersIntfc["amountToRender"]>
+  type $_percentageDone = Float32Array<progressBuffersIntfc["percentageDone"]>
+}
+
 /** modules imported dynamically with `await import()` */
 export namespace cachedModules {
   export type Stream = Pick<
