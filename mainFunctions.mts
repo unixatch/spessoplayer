@@ -1012,10 +1012,13 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
       `but instead received ${startFading}`
     )
   }
+  type seqMididataExists = typeof seq & {
+    midiData: NonNullable<typeof seq.midiData>
+  }
   // Creates the variable without losing "this" context
   const {
     midiData: { midiTicksToSeconds: tmpMTS }
-  } = seq;
+  } = seq as seqMididataExists;
   const midiTicksToSeconds = tmpMTS.bind(seq.midiData);
 
   /**
@@ -1032,7 +1035,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
       midiData: {
         loop: { start: loopStart }
       }
-    } = seq;
+    } = seq as seqMididataExists;
 
     // Change in loopCount
     if (lastLoopCount !== loopCount) {
@@ -1101,7 +1104,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
   let textRenderingIndex = 0,
       lastBytes = false,
       filledSamples = 0,
-      lastCompletelyRenderedSeconds: number,
+      lastCompletelyRenderedSeconds: number | 0,
       lastLoopCount = seq.loopCount,
       smoothEndingAmount: number;
   const startSmoothEnding = sampleCount - (2.5 * synth.sampleRate),
