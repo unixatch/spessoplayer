@@ -24,6 +24,7 @@ import type fs from "node:fs"
   for descriptions see the implementation
 */
 declare module "../mainFunctions.mts" {
+  type $_OptionsClassValue = typeof import("../utils/utils.mts").Options
   type $_hourLessYes = 3 | 14
   type $_hourLessNo  = 0 | 11
   type $_removeAmount = $_hourLessYes | $_hourLessNo | undefined

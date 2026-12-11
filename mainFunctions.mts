@@ -31,7 +31,6 @@ import type {
 
 import type { FO_CONSTANTS, loadingAnimationProcType } from "./types/cli.mts"
 import type * as $_ from "./types/mainFunctions.mts"
-import type { Options } from "./utils/utils.mts"
 
 const {
   getFilename,
@@ -1642,13 +1641,12 @@ class Progress {
     return this.#renderedAmount[this.#index];
   }
 }
-type OptionsClassValue = typeof Options
 /**
  * Reads the generated samples from spessasynth_core
  * and plays them using mpv
  */
 async function startPlayer(
-  Options: OptionsClassValue, spessasynthLogging: $_.spessasynthLoggingIntfc,
+  Options: $_OptionsClassValue, spessasynthLogging: $_.spessasynthLoggingIntfc,
   loadingAnimation?: loadingAnimationProcType, isVerboseLevelSet?: boolean
 ): Promise<never> {
   const {
