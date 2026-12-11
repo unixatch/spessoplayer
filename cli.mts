@@ -309,14 +309,6 @@ const actUpOnPassedArgs = async (
     Options.addIndexedStringValue("fileOutputs", index, arg)
     log(INFO_LVL, "Set file output to " + type)
   };
-  /** {@link setLoopParameter}'s func parameter type */
-  type setLoopParameterFunc =
-    | typeof setLoopParameterValue
-    | typeof setLoopParameterTimeValue
-    | typeof setLoopFadeInterpolation
-  /** Narrower {@link setLoopParameterFunc} */
-  type setLoopParameterOptionsFunc =
-    | typeof setLoopParameterValue | typeof setLoopParameterTimeValue
   /**
    * Handles loop parameters
    * that use time values or just numbers
@@ -327,7 +319,7 @@ const actUpOnPassedArgs = async (
    * @param {Function} [optionsFunc]  Options' method
    */
   const setLoopParameter = (
-    name: string, nextArg: string, func: setLoopParameterFunc,
+    name: string, nextArg: string, func: $_setLoopParameterFunc,
     nameRequired?: boolean,
     optionsFunc?: $_optionsFuncType
   ): ReturnType<typeof func> | void => {
@@ -338,7 +330,7 @@ const actUpOnPassedArgs = async (
     }
     return (
       nameRequired
-        ? (func as setLoopParameterOptionsFunc).call(undefined,
+        ? (func as $_setLoopParameterOptionsFunc).call(undefined,
           name, nextArg, lastIndex,
           optionsFunc as $_optionsFuncType
         )
@@ -1982,7 +1974,10 @@ const version = async () => {
 
 export {
   manageVerboseOptions,
-  actUpOnPassedArgs,
-  Options
+  actUpOnPassedArgs, Options
+}
+export type {
+  setLoopParameterValue, setLoopParameterTimeValue,
+  setLoopFadeInterpolation
 }
 

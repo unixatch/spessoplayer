@@ -2,12 +2,26 @@ import type { ChildProcess } from "node:child_process"
 import type { Options } from "../utils/utils.mts"
 import type { MainOptions } from "../utils/classes.mts"
 import type { AddThis, boundFunctionLessFirstArg } from "./utils.mts"
+import type {
+  setLoopFadeInterpolation, setLoopParameterTimeValue,
+  setLoopParameterValue, actUpOnPassedArgs
+} from "../cli.mts"
 
 declare module "../cli.mts" {
   /** {@link MainOptions.addIndexedNumberValue} without `name` parameter */
   type $_optionsFuncType = boundFunctionLessFirstArg<
     typeof MainOptions.addIndexedNumberValue
   >
+
+  /** Func parameter type of setLoopParameter inside {@link actUpOnPassedArgs} */
+  type $_setLoopParameterFunc =
+    | typeof setLoopParameterValue
+    | typeof setLoopParameterTimeValue
+    | typeof setLoopFadeInterpolation
+
+  /** Narrower {@link $_setLoopParameterFunc} */
+  type $_setLoopParameterOptionsFunc =
+    | typeof setLoopParameterValue | typeof setLoopParameterTimeValue
 
   /** setVolumeParameter's func paramater type */
   type $_setVolumeFuncType = AddThis<
