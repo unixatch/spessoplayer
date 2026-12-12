@@ -54,7 +54,7 @@ export namespace cachedModules {
     Awaited<typeof import("spessasynth_core")>,
     | "BasicMIDI" | "SoundBankLoader"
     | "SpessaSynthProcessor" | "SpessaSynthSequencer"
-    | "SpessaLog"
+    | "SpessaLog" | "MIDI_DRUM_CHANNEL"
   >
 }
 

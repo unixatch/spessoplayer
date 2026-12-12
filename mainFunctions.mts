@@ -581,7 +581,7 @@ async function initSpessaSynth({
     SoundBankLoader,
     SpessaSynthProcessor,
     SpessaSynthSequencer,
-    SpessaLog, DEFAULT_PERCUSSION
+    SpessaLog, MIDI_DRUM_CHANNEL
   } = SpessaSynth ??= await import("spessasynth_core");
   if (onlySampleCount || onlyDuration || isToFile) {
     const { info, warning } = spessasynthLogging;
@@ -658,11 +658,11 @@ async function initSpessaSynth({
     loopAmount,
     loopStart: (
       areMidiTicks_Start
-        ? midi.midiTicksToSeconds(loopStart as number) : loopStart
+        ? midi.midiTicksToSeconds(loopStart!) : loopStart
     ),
     loopEnd: (
       areMidiTicks_End
-        ? midi.midiTicksToSeconds(loopEnd as number) : loopEnd
+        ? midi.midiTicksToSeconds(loopEnd!) : loopEnd
     ),
     hardStop, loopFade, loopFadeDuration, loopFadeStart
   });
@@ -677,8 +677,8 @@ async function initSpessaSynth({
     midi.loop.start = (
       areMidiTicks_Start
           // Miditicks format
-        ? loopStart as number
-        : midi.secondsToMIDITicks(loopStart as number)
+        ? loopStart!
+        : midi.secondsToMIDITicks(loopStart!)
     );
   }
   if (loopEnd && loopEnd !== midi.duration && !loopDetectedInMidi) {
@@ -712,13 +712,13 @@ async function initSpessaSynth({
   // Drum channel volume change
   if (drumsVolume !== undefined) {
     let foundDrums = (
-      synth.midiChannels[DEFAULT_PERCUSSION].drumChannel
-        ? DEFAULT_PERCUSSION : undefined
+      synth.midiChannels[MIDI_DRUM_CHANNEL].drumChannel
+        ? MIDI_DRUM_CHANNEL : undefined
     );
     if (!foundDrums) for (const c of synth.midiChannels) {
       if (c.drumChannel) { foundDrums = c.channel; break; }
     }
-    synth.midiChannels[foundDrums ?? DEFAULT_PERCUSSION]
+    synth.midiChannels[foundDrums ?? MIDI_DRUM_CHANNEL]
       .setSystemParameter("gain", drumsVolume)
   }
   // Channel volume change
@@ -732,13 +732,14 @@ async function initSpessaSynth({
     }
   }
   if (externalEffects === false) {
-    synth.setSystemParameter("reverbGain", reverbVolume as number)
+    synth.setSystemParameter("reverbGain", reverbVolume!)
   }
   synth.soundBankManager.addSoundBank(
     soundFontList[indexOfGroup] as BasicSoundBank,
     "main"
   )
-  await synth.processorInitialized
+  // Awaits possible soundbank decompression
+  await synth.ready
   const seq = new SpessaSynthSequencer(synth);
   try {
     seq.loadNewSongList([midi])
