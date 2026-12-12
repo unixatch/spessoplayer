@@ -981,22 +981,21 @@ function addEvent({ eventType, func }: $_.addEventParamIntfc): boolean | void {
 }
 /** Stdout case scenario */
 function createReadable(
-  Readable: typeof ReadableClass, isStdout: true,
+  Readable: typeof ReadableClass,
   obj: $_.createReadableBaseObjParam
 ): InstanceType<typeof ReadableClass>
 /** file mode case scenario */
 function createReadable(
-  Readable: typeof ReadableClass, isStdout: false,
+  Readable: typeof ReadableClass,
   obj: $_.createReadableFileModeObjParam
 ): InstanceType<typeof ReadableClass>
 /**
  * Creates a Readable stream given the variables needed
  * @param {Readable} Readable         Readable stream function
- * @param {Boolean}  [isStdout=false] if it's for toStdout or not
  * @param {object}   createReadableObjectParameters
  * @return {Readable} a Readable
  */
-function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
+function createReadable(Readable: typeof ReadableClass, {
   sampleCount, index,
   seq, synth,
   getData, isf32le,
@@ -1166,7 +1165,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
         filledSamples += bufferSize;
       }
 
-      if (!isStdout) toFileTextRendering: {
+      if (progress) toFileTextRendering: {
         textRenderingIndex++
         if (!lastBytes) {
           if (textRenderingIndex % 100 !== 0) break toFileTextRendering;
@@ -1194,7 +1193,7 @@ function createReadable(Readable: typeof ReadableClass, isStdout: boolean, {
       return this.push(data)
     }
   });
-  log(DEBUG_LVL, `Created Readable for ${(isStdout) ? "toStdout" : "toFile"}`)
+  log(DEBUG_LVL, `Created Readable for ${(!progress) ? "toStdout" : "toFile"}`)
   return readStream;
 }
 /** Server mode variant */
@@ -1244,7 +1243,7 @@ async function toStdout({
   } = stream ??= await import("node:stream");
 
   doneStreaming &&= false;
-  let readStream = createReadable(Readable, true, {
+  let readStream = createReadable(Readable, {
     sampleCount,
     seq, synth,
     getData, isf32le: format === "f32le",
@@ -1374,7 +1373,7 @@ async function toFile({
 
   let readStream: false | $_.readStreamType = (
     !onlyFloat
-    && createReadable(Readable, false, {
+    && createReadable(Readable, {
       sampleCount: sampleCount!,
       seq: seq!, synth: synth!,
       getData: getData!,
@@ -1388,7 +1387,7 @@ async function toFile({
   );
   let rawReadStream: false | $_.readStreamType = (
     hasf32le
-    && createReadable(Readable, false, {
+    && createReadable(Readable, {
       sampleCount: sampleCountFloat!,
       seq: seqFloat!, synth: synthFloat!,
       getData: getData!, isf32le: hasf32le,
