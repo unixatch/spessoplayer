@@ -38,9 +38,7 @@ import {
   Options, FO_CONSTANTS
 } from "./cli.mts"
 
-import type {
-  Worker as WorkerType, ResourceLimits
-} from "node:worker_threads"
+import type { Worker as WorkerType } from "node:worker_threads"
 import type {
   ChildProcess, ChildProcessWithoutNullStreams
 } from "node:child_process"
@@ -501,7 +499,7 @@ const RENDER_TEXTS_DELAY = 500,
 const { Worker } = await import("node:worker_threads"),
       { availableParallelism } = await import("node:os");
 const fileSizes = await getSizes(filesList);
-const resourceLimits: ResourceLimits = new (function () {
+const resourceLimits = new (function () {
   const DEFAULT_MAX_OLD_GEN = 20;
   const getSize = <T,>(index: T, previous: T): T => (
     (previous > index) ? previous : index
@@ -513,8 +511,9 @@ const resourceLimits: ResourceLimits = new (function () {
   return {
     maxOldGenerationSizeMb: biggestFileSize,
     maxYoungGenerationSizeMb: biggestFileSize / 2
-  };
-} as any);
+  } satisfies partOfResorceLimits;
+} as resourceLimitsFuncType);
+
 const maxThreads = calculateMaxThreads(
   OMaxThreads ?? availableParallelism(), OMaxThreads !== undefined
 );

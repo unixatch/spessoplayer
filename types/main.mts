@@ -2,6 +2,20 @@ import type { allOptions } from "./utils.mts"
 import type { effectsObjectParams, effectsListType } from "./mainFunctions.mts"
 
 import type { ChildProcessWithoutNullStreams } from "node:child_process"
+import type { ResourceLimits } from "node:worker_threads"
+
+declare module "../main.mts" {
+  /** A partial {@link ResourceLimits} */
+  type partOfResorceLimits = Pick<
+    ResourceLimits,
+    "maxYoungGenerationSizeMb" | "maxOldGenerationSizeMb"
+  >
+  /** Basically an IIFE that computes/returns {@link partOfResorceLimits} */
+  interface resourceLimitsFuncType {
+    new (): partOfResorceLimits
+    (): partOfResorceLimits
+  }
+}
 
 export interface finalFileOutputsIntfc {
   index: number, files: string[], finished?: boolean
