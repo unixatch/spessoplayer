@@ -166,6 +166,11 @@ export type SoxEffectNames = (
 /** List of structured effects (name + optional values) */
 export type effectsListType = Array<{effect: SoxEffectNames, values?: string[]}>
 
+/** {@link effectsListType} but with 1 level below of nesting */
+export type flattenEffectsList =
+  effectsListType[0]["effect"][]
+  & NonNullable<effectsListType[0]["values"]>
+
 /**
   Similar to {@link whereToConnectType} but
   this is used for addErrorEventToDest function inside formatManager
@@ -197,7 +202,7 @@ export interface effectsObjectParams<T = unknown> {
     | "pipe" | "ignore"
   ),
   destination?: "-" | string,
-  effects?: effectsListType,
+  effects: effectsListType | flattenEffectsList,
   sampleRate?: 48000 | number,
   /** type of raw (pcm) to use */
   rawMode?: "s16" | "f32" | false,

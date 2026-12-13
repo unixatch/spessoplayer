@@ -1335,14 +1335,17 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
     const list: effectsListType = [
       ...arg
         .matchAll(regexGroupListGetter)
-        .map(i => ({
-          effect: i[1] as SoxEffectNames,
-          values: (i[2])
-            ? i[2].split(
-              (i[2].includes(",")) ? "," : " "
+        .map(element => {
+          if (!element[1]) {
+            throw new TypeError(`${element[1]} is missing/empty`)
+          }
+          return {
+            effect: element[1] as SoxEffectNames,
+            values: element[2]?.split(
+              (element[2].includes(",")) ? "," : " "
             )
-            : undefined
-        }) )
+          }
+        })
     ];
 
     if (
