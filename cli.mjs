@@ -1956,7 +1956,7 @@ const help = async ({ errorText = "" } = "") => {
   spawnSync(
     PAGERCommand, PAGERArguments,
     {
-      stdio: ["pipe", "inherit", "inherit"],
+      stdio: ["pipe", process.stderr.fd, "ignore"],
       input: (errorText && errorText+"\n")+helpText
     }
   )
