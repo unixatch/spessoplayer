@@ -182,18 +182,12 @@ class MainOptions {
         checkValueAndExistence(value, "string", undefined, this)
         return setValue.call(this, name, value);
 
-      // Array of objects
-      case "stdoutEffects":
-        name = "effects";
-        return setValue.call(this, name, value);
-
       default:
         throw new Error(name+" doesn't exist")
     }
   }
   /** @alias addBooleanValue */
   static addStringValue = this.addBooleanValue;
-  static addArrayValue = this.addBooleanValue;
 
   /**
    * Adds a parameter number value
