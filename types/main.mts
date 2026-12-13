@@ -23,13 +23,15 @@ export interface finalFileOutputsIntfc {
 export type promiseResolve = (value: unknown) => void
 export type promiseReject  = (reason?: any)   => void;
 
-export type listOfOptionsType = Pick<allOptions,
-  | "files"        | "dryRun"
+export type listOfOptionsType = Pick<
+  allOptions,
+  | "files"        | "dryRun"     | "sampleRate"
   | "confirmation" | "noTable"    | "format"
   | "songIndex"    | "toStdout"   | "fileOutputs"
   | "effects"      | "showUsage"  | "progressDelay"
   | "noProgress"   | "maxThreads"
 >
+
 export interface effectParameterObjectIntfc {
   readonly program: "sox",
   readonly promisesOfPrograms: Promise<void>[],

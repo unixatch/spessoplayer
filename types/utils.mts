@@ -60,7 +60,6 @@ export type _optionsObject<
     | "noProgress"   | "daemon"
   >
   & Numbers<T,
-    | "sampleRate"
     | "volume"     | "reverbVolume"  | "drumsVolume"
     | "loopAmount" | "loopFadeStart" | "loopFadeDuration"
   >
@@ -73,6 +72,8 @@ export type _optionsObject<
     loopFade: true,   verboseLevel:  number,
     format:  formats, fileOutputs:   string[], progressDelay: number,
     effects:  pSO<T, effectsListType>, maxThreads:  number,
+    /** number in case of stdout, number[] for all other modes */
+    sampleRate: number | number[],
     /** A list of volumes per channel */
     channelVolume: pSO<T, number[]>,
     /** if it should not smooth out the end */
@@ -103,7 +104,7 @@ interface perSongOptions
 extends _optionsObject<"perSongOptions">, privateProperties {
   midiFile:     string, soundfontFile: string | SharedArrayBuffer,
   /** index of the Set/group the song is in */
-  indexOfGroup: number
+  indexOfGroup: number, sampleRate?: number
 }
 
 /** groups checker's object inside method Options.files */

@@ -1948,6 +1948,9 @@ async function prepareDestination(
       fatalErrors:      string[],
       dryRunStream:     ReturnType<typeof fs.createWriteStream> | undefined;
   if (isStdout) {
+    if (effects) {
+      throw new TypeError("effects property was passed in stdout mode")
+    }
     dryRunStream = (
       dryRun &&
       fs.createWriteStream(dryRun,
@@ -2047,7 +2050,7 @@ async function prepareDestination(
     process.stderr.write("\x1b[K")
   }
   // If it needs effects
-  if (effects && !isStdout) {
+  if (effects) {
     [effectsProcess] = await applyExternalEffects({
       program: "sox",
       stdoutHeader,
@@ -2088,8 +2091,7 @@ async function prepareDestination(
     effectsProcess?.stdin      // Sox or
     ?? converterProcess?.stdin // Ffmpeg or
   );
-  if (isStdout) stdoutBlock: {
-    if (effects) break stdoutBlock;
+  if (isStdout) {
     destination ??= (
       // dryRun/stdout
       !isPCM && (dryRunStream ?? process.stdout).write(stdoutHeader!),

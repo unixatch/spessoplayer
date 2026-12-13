@@ -193,12 +193,12 @@ if (isToStdout) {
   ] = await prepareDestination({
     isVerboseLevelSet, isPCM, midi: basicMidiClass,
     loadingAnimation, loadingAnimationCleanupFunc,
-    ...listOfOptions, lengthOfFiles,
-    getWavHeader, promisesOfPrograms,
+    dryRun, format, sampleRate: listOfOptions.sampleRate as number,
+    lengthOfFiles, getWavHeader, promisesOfPrograms,
     midiFile: (
       singleSong ? perSongOptions[songIndex].midiFile : undefined
     )
-  }, true);
+  }, isToStdout);
   if (!isPCM && !converterProcess && listOfOptions.effects
       && listOfOptions?.effects?.[0] === undefined) {
     (
