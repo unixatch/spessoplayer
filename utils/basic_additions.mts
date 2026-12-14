@@ -21,7 +21,6 @@
 
 /**
  * Adds unshift functionality to Set
- * @param {Array} valueToAdd - value to add
  * @return {Set} - an updated set with the values added on the left
  */
 Set.prototype.addLeft = function (valueToAdd) {
@@ -32,7 +31,6 @@ Set.prototype.addLeft = function (valueToAdd) {
 }
 /**
  * Adds value retrieval from given index functionality to Set
- * @param {Number} index - index to get
  * @throws {TypeError} - if it's not a number
  * @return {*} - the value at the specified index in the Set
  */
@@ -88,29 +86,36 @@ Set.prototype.get = function (valueToFind) {
   - let → const aggregate;
   - let → const copyProps;
   - propsToIgnore variable;
+  - source → sourceToInclude;
   - new lines inside copyProps;
+  - Added typescript types;
+  - Now the aggregate variable just references
+    the class __Aggregate after creation
+    mostly for typescript compatibility;
+  - Fixed check inside forEach not accounting
+    for symbol not having match;
 */
+type CopiedClass<T = {}> = { [P in keyof T]: T[P] }
+type Constructor<T = {}> = abstract new (...args: any[]) => CopiedClass<T>
 /**
  * Mixes a base class with other classes
  * so that it can be used to extend from all of them
- * @param {class}   base
- * @param {class[]} mixins
- * @return {class}
  */
-export default function Mixin(base, mixins) {
+export default function Mixin<
+  T extends Constructor, Y extends Constructor
+>(base: T, source: Y): T & Y {
   /*  create aggregation class  */
-  const aggregate = class __Aggregate extends base {
-    constructor (...args) {
+  abstract class __Aggregate extends base {
+    constructor (...args: any[]) {
       /*  call base class constructor  */
       super(...args)
 
       /*  call mixin's initializer  */
-      mixins.forEach((mixin) => {
-        if (typeof mixin.prototype.initializer === "function")
-          mixin.prototype.initializer.apply(this, args)
-      })
+      if (typeof source.prototype.initializer === "function")
+        source.prototype.initializer.apply(this, args)
     }
   };
+  const aggregate = __Aggregate;
 
   const propsToIgnore = "initializer|constructor|prototype|"+
                         "arguments|caller|name|"+
@@ -118,26 +123,27 @@ export default function Mixin(base, mixins) {
                         "toString|"+
                         "length";
   /*  copy properties  */
-  const copyProps = (target, source) => {
-    Object.getOwnPropertyNames(source)
-      .concat(Object.getOwnPropertySymbols(source))
+  const copyProps = <T extends Constructor>(
+    target: CopiedClass<T>, sourceToInclude: CopiedClass<T>
+  ): void => {
+    (Object.getOwnPropertyNames(sourceToInclude) as Array<string | symbol>)
+      .concat(Object.getOwnPropertySymbols(sourceToInclude))
       .forEach((prop) => {
-        if (prop.match(new RegExp(`^(?:${propsToIgnore})$`)))
+        if (typeof prop !== "symbol"
+            && prop.match(new RegExp(`^(?:${propsToIgnore})$`)))
             return;
         Object.defineProperty(
           target,
           prop,
-          Object.getOwnPropertyDescriptor(source, prop)
+          Object.getOwnPropertyDescriptor(sourceToInclude, prop)!
         )
       })
   }
 
   /*  copy all properties of all mixins into aggregation class  */
-  mixins.forEach((mixin) => {
-    copyProps(aggregate.prototype, mixin.prototype)
-    copyProps(aggregate, mixin)
-  })
+  copyProps(aggregate.prototype, source.prototype)
+  copyProps(aggregate, source)
 
-  return aggregate;
+  return aggregate as typeof aggregate & Y;
 }
 

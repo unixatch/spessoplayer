@@ -1,1 +1,0 @@
-./stdoutMode.mjs

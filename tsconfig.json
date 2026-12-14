@@ -1,0 +1,29 @@
+{
+    "compilerOptions": {
+      "module": "nodenext",
+      "skipLibCheck": true,
+      "incremental": true,
+      "outDir": "dist",
+      "esModuleInterop": true,
+      "allowImportingTsExtensions": true,
+      "useDefineForClassFields": true,
+      "noImplicitAny": true,
+      "strictNullChecks": true,
+      "strictFunctionTypes": true,
+      "noImplicitReturns": false,
+      "noImplicitThis": true,
+      "stripInternal": true,
+      "strictBindCallApply": true,
+      "noUnusedLocals": true,
+      "noUnusedParameters": true,
+      "erasableSyntaxOnly": true,
+      "noUncheckedSideEffectImports": true,
+      "verbatimModuleSyntax": true,
+      "allowUnreachableCode": false,
+      "noPropertyAccessFromIndexSignature": true,
+      "noEmit": true,
+      "types": ["deno", "node", "spessasynth_core"],
+      "lib": ["esnext"]
+    },
+    "exclude": ["node_modules/", "dist/", ".*/*"]
+}

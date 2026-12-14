@@ -18,46 +18,63 @@
 /**
  * @module classes
  */
+import type { Options } from "./utils.mts"
+import type { effectsListType } from "../types/mainFunctions.mts"
+import type {
+  _dynamicOptionsObject, allOptionalOptionsKeys as _optKeys
+} from "../types/utils.mts"
 
+type listUsedInReverse = Array<
+  | string          | number    | boolean
+  | effectsListType | undefined
+>;
+type addIndexedPropertiesThat = typeof EffectsOptions & typeof Options
+type anyKnownClasses =
+  | typeof MainOptions | typeof EffectsOptions
+  | typeof Options
 /**
  * Adds/updates properties with an index to Options class
  * @param {(MainOptions|EffectsOptions)} that
  * @param {Array<String|Number|*>} list things to add
  */
-function addIndexedProperties(that, list) {
+function addIndexedProperties(
+  that: addIndexedPropertiesThat, list: listUsedInReverse
+): void {
   for (let i = list.length; --i;) {
     if (i < 0) break;
     const {
       [i]: value, [i-1]: index, [i-2]: property
     } = list;
 
-
-    MainOptions.addIndexedValue.call(that, property, index, value)
+    MainOptions.addIndexedValue.call(
+      that,
+      (property as _optKeys),
+      (index as undefined | number),
+      (value as effectsListType | number | boolean)
+    )
     i -= 2;
   }
 }
-/**
- * Sets a property with value
- * @param {String} property name of property
- * @param {*}      value
- */
-const setValue = function (property, value) { this._options[property] = value; }
-/**
- * Sets a property to an index with a given value
- * @param {String} property name of property
- * @param {*}      value
- * @param {Number} [index]
- */
-const setOrPushValue = function (property, value, index) {
+/** Sets a property with value */
+const setValue = function (
+  this: anyKnownClasses, property: _optKeys, value: any
+): any {
+  this._options[property] = value;
+}
+/** Sets a property to an index with a given value */
+const setOrPushValue = function (
+  this: anyKnownClasses,
+  property: _optKeys, value: any, index?: number
+): any | number {
   return (
     Number.isInteger(index)
-      ? this._options[property][index] = value
+      ? this._options[property][index!] = value
       : this._options[property].push(value)
   );
 };
 /**
  * @function #checkValueAndExistence
- * @desc type checker
+ * @description type checker
  * @param {*} value - any kind of value to check
  * @param {String} requiredType - type that must be correct
  * @param {String} [property] - any kind of property to add to #options
@@ -66,28 +83,37 @@ const setOrPushValue = function (property, value, index) {
  * @throws {TypeError} - if it's not of valid type
  * @return {Boolean} if it all goes well
  */
-function checkValueAndExistence(value, requiredType, property, that) {
+function checkValueAndExistence(
+  value: any, requiredType: string,
+  property?: _optKeys | undefined, that?: anyKnownClasses
+): void | never {
   if (requiredType !== "array" || !Array.isArray(value)) {
     if (typeof value !== requiredType) {
       throw new TypeError(`${value} is not of type ${requiredType}`)
     }
   }
-  if (property) that._options[property] ??= [];
+  if (property) that!._options[property] ??= [];
 }
 
+type indexedStringValue = string | number | number[] | boolean | effectsListType
+export interface MainOptions {
+  new (...args: any[]): InstanceType<any>
+}
 /**
  * Main options class that contains general options
  * @mixin MainOptions
  */
-class MainOptions {
+export abstract class MainOptions {
+
+  declare static _options: _dynamicOptionsObject;
   /**
    * Adds a parameter string value by index
-   * @param {String}                           name property's name
-   * @param {(Number|NaN)}                     index song's index
-   * @param {(String|Number|Boolean|Number[])} value string to add
    * @throws {TypeError} if index is not a number or name is not a string
    */
-  static addIndexedStringValue(name, index, value) {
+  static addIndexedStringValue(
+    name: _optKeys, index: number | typeof NaN | undefined,
+    value?: indexedStringValue
+  ): indexedStringValue | void | never {
     if (Number.isNaN(index)) index = undefined;
 
     switch (name) {
@@ -99,7 +125,7 @@ class MainOptions {
       case "loopFadeStart": case "loopFadeDuration": {
         let type = "number";
         if (name === "channelVolume") type = "array";
-        if (value[0] === "@") type = "string";
+        if (typeof value === "string" && value[0] === "@") type = "string";
 
         checkValueAndExistence(value, type, name, this)
         return setOrPushValue.call(this, name, value, index);
@@ -117,15 +143,15 @@ class MainOptions {
         return setOrPushValue.call(this, name, value, index);
       }
       case "fileOutputs": {
-        checkValueAndExistence(value, "string", name, this)
-        this.manageAuxiliaryFileOptions(name, value, index);
+        checkValueAndExistence(value, "string", name, this);
+        (this as typeof Options).manageAuxiliaryFileOptions(name, value, index);
         return;
       }
       // Array of objects
       case "effects": case "stdoutEffects": {
         checkValueAndExistence(value, "array", name, this)
 
-        for (const effectObj of value) {
+        for (const effectObj of (value as effectsListType)) {
           if (typeof effectObj.effect !== "string") {
             throw new TypeError("effect property is not a string")
           }
@@ -156,11 +182,12 @@ class MainOptions {
 
   /**
    * Adds a parameter boolean value
-   * @param {String}           name  property's name
-   * @param {(Boolean|String)} value boolean to add
    * @throws {TypeError} if name is not a string
    */
-  static addBooleanValue(name, value) {
+  static addBooleanValue(
+    this: typeof Options,
+    name: _optKeys, value?: boolean | string
+  ): boolean | string | void | never {
     switch (name) {
       // Boolean
       case "daemon":       case "loopFade":
@@ -174,7 +201,7 @@ class MainOptions {
 
       // Strings
       case "logFilePath": case "dryRun":
-        if (name === "dryRun") value = "";
+        if (name === "dryRun") value = undefined;
         this.manageAuxiliaryFileOptions(name, value)
         return;
 
@@ -191,11 +218,11 @@ class MainOptions {
 
   /**
    * Adds a parameter number value
-   * @param {String} name  property's name
-   * @param {Number} value boolean to add
    * @throws {TypeError} if name is not a string
    */
-  static addNumberValue(name, value) {
+  static addNumberValue(
+    this: typeof Options, name: _optKeys, value: number
+  ): number | never {
     switch (name) {
       case "verboseLevel": {
         checkValueAndExistence(value, "number")
@@ -213,11 +240,9 @@ class MainOptions {
   }
   /**
    * Retrieves a property's value
-   * @param {String} name  property's name
-   * @return {*} value of the property
    * @throws {TypeError} if name is not a string
    */
-  static getValue(name) {
+  static getValue(this: typeof Options, name: _optKeys): any | never {
     return (
       name === "logFilePath"
         ? this.manageAuxiliaryFileOptions(name, undefined, undefined, true)
@@ -231,27 +256,37 @@ class MainOptions {
    * @return {*} value of the property
    * @throws {TypeError} if name is not a string
    */
-  static getIndexedValue(name, index) {
-    if (name === "externalEffects" && Number.isNaN(index)) {
+  static getIndexedValue(
+    this: typeof Options, name: _optKeys, index: number
+  ): any | undefined {
+    if (
+      name === "externalEffects"
+        && this._options[name] !== undefined
+        && Number.isNaN(index)
+    ) {
       index = this._options[name].length-1;
     }
     return this._options?.[name]?.[index];
   }
 }
 
+export interface EffectsOptions {
+  new (...args: any[]): InstanceType<any>
+}
 /**
  * An options class that
  * manages options regarding effects and more
  * @mixin EffectsOptions
  */
-class EffectsOptions {
+export abstract class EffectsOptions {
+
+  declare static _options: _dynamicOptionsObject;
   /**
    * Returns if effects are handled by spessasynth
-   * @param {String}  parameter paramter that wants to check
    * @param {Number}  index     index of the song
    * @return {Boolean} true == SoX/external, false == spessasynth/internal
    */
-  static externalEffectProcesser(index) {
+  static externalEffectProcesser(index: number): boolean | undefined {
     const externalEffects = this._options.externalEffects;
     if (externalEffects === undefined) return;
     if (Number.isNaN(index)) index = externalEffects.length-1;
@@ -263,9 +298,9 @@ class EffectsOptions {
    * @param {Number} index - index of the file
    * @param {Array} arrayOfObjects - an array of object effects
    */
-  static effects(index, arrayOfObjects) {
+  static effects(index: number, arrayOfObjects: effectsListType): void {
     const _index = Number.isNaN(index) ? undefined : index;
-    addIndexedProperties(this, [
+    addIndexedProperties((this as addIndexedPropertiesThat), [
       "effects", _index, arrayOfObjects,
       "externalEffects", _index, true
     ])
@@ -275,16 +310,12 @@ class EffectsOptions {
    * @param {Number} index - index of the file's option
    * @param {Number} number - the volume value as a float or integer
    */
-  static reverbVolume(index, number) {
+  static reverbVolume(index: number, number: number): void {
     const _index = !Number.isNaN(index) ? index : undefined;
-    addIndexedProperties(this, [
+    addIndexedProperties((this as addIndexedPropertiesThat), [
       "reverbVolume", _index, number,
       "externalEffects", _index, false
     ])
   }
 }
-
-export const classes = [
-  MainOptions, EffectsOptions
-];
 

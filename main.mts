@@ -25,20 +25,31 @@ import {
   formatStrings, log,
   clearLastLines,
   getSizes, getUsageEstimate
-} from "./utils/utils.mjs"
+} from "./utils/utils.mts"
 import {
   initSpessaSynth,
   addEvent, applyExternalEffects,
   toStdout, Progress, startPlayer,
   prepareDestination
-} from "./mainFunctions.mjs"
+} from "./mainFunctions.mts"
 import {
   manageVerboseOptions,
   actUpOnPassedArgs,
   Options, FO_CONSTANTS
-} from "./cli.mjs"
+} from "./cli.mts"
 
-let isVerboseLevelSet, argv = process.argv;
+import type { Worker as WorkerType } from "node:worker_threads"
+import type {
+  ChildProcess, ChildProcessWithoutNullStreams
+} from "node:child_process"
+import type { BasicMIDI } from "spessasynth_core"
+import type {
+  progressBuffersIntfc, spessasynthLoggingIntfc
+} from "./types/mainFunctions.mts"
+import type { perSongOptions } from "./types/utils.mts"
+import type * as $_ from "./types/main.mts"
+
+let isVerboseLevelSet: boolean, argv = process.argv;
 const {
   env: { DEBUG_LEVEL_SPESSO, DEBUG_FILE_SPESSO }
 } = process;
@@ -54,7 +65,9 @@ if (DEBUG_LEVEL_SPESSO && DEBUG_FILE_SPESSO) {
     debugLevelSpessoMsg, debugFileSpessoMsg
   });
 }
-const spessasynthLogging = { info: false, warning: false };
+const spessasynthLogging: spessasynthLoggingIntfc = {
+  info: false, warning: false
+};
 let spessaOptionIndex = argv.indexOf("--enable-spessasynth-logging");
 if (spessaOptionIndex !== -1) {
   spessasynthLogging.info = true;
@@ -85,7 +98,7 @@ const [
 ] = await actUpOnPassedArgs(undefined, isVerboseLevelSet);
 log(INFO_LVL, "Checked passed args")
 
-const listOfOptions = Options.all;
+const listOfOptions: $_.listOfOptionsType = Options.all;
 const {
   dryRun, format,
   confirmation, noTable,
@@ -96,7 +109,7 @@ const {
 if (confirmation) {
   loadingAnimation?.kill()
   const infos = Options.getConfirmationTable();
-  if (noTable) {
+  if (noTable && infos) {
     for (const i of infos) console.log(i)
   } else console.table(infos)
 
@@ -107,7 +120,7 @@ if (confirmation) {
         history: ["Y", "n"]
       })
   );
-  const question = async () => {
+  const question = async (): Promise<void | never> => {
     const answer = (
       await rl.question("Is this setup correct [Y|n]? ")
     ).toLowerCase().trim();
@@ -130,7 +143,7 @@ if (confirmation) {
 
 // +++ toStdout section +++
 if (isToStdout) {
-  process.stdout.on("error", error => {
+  process.stdout.on("error", (error: NodeJS.ErrnoException) => {
     if (global.SIGINT) process.exit(130)
 
     if (error.code === "EPIPE") {
@@ -146,16 +159,17 @@ if (isToStdout) {
     format === "pcm"   ||
     format === "f32le" || format === "s16le"
   );
-  const perSongOptions = [], lengthOfFiles = [],
-        promisesOfPrograms = [];
+  const promisesOfPrograms: Promise<void>[]  = [],
+        perSongOptions:     perSongOptions[] = [],
+        lengthOfFiles:      number[]         = [];
   const getWavHeader = (
-    !isPCM && (await import("./wavFunctions.mjs")).getWavHeader
+    !isPCM && (await import("./wavFunctions.mts")).getWavHeader
   );
   const amountOfSongs = Options.amountOfSongs;
   const singleSong = (
     amountOfSongs === 1 || amountOfSongs - songIndex === 1
   );
-  let basicMidiClass;
+  let basicMidiClass: BasicMIDI | undefined;
   for (let i = songIndex; i < amountOfSongs; ++i) {
     const options = perSongOptions[i] = Options.getOptionsOfSong(i);
     if (!options) continue;
@@ -179,18 +193,23 @@ if (isToStdout) {
   ] = await prepareDestination({
     isVerboseLevelSet, isPCM, midi: basicMidiClass,
     loadingAnimation, loadingAnimationCleanupFunc,
-    ...listOfOptions, lengthOfFiles,
-    getWavHeader, promisesOfPrograms,
+    dryRun, format, sampleRate: listOfOptions.sampleRate as number,
+    lengthOfFiles, getWavHeader, promisesOfPrograms,
     midiFile: (
       singleSong ? perSongOptions[songIndex].midiFile : undefined
     )
-  }, true);
+  }, isToStdout);
   if (!isPCM && !converterProcess && listOfOptions.effects
       && listOfOptions?.effects?.[0] === undefined) {
-    (dryRunStream ?? originalDestination).write(stdoutHeader)
+    (
+      dryRunStream! ?? originalDestination as
+        ChildProcess["stdin"] | typeof process.stdout
+    ).write(stdoutHeader)
   }
-  let effectsProcess, destination,
-      rawMode = false, effectParameterObject;
+  let effectsProcess: ChildProcessWithoutNullStreams | undefined,
+      destination:    ChildProcessWithoutNullStreams["stdin"] | null | undefined,
+      rawMode: "s16" | "f32" | false = false,
+      effectParameterObject: $_.effectParameterObjectIntfc | undefined;
   if (listOfOptions.effects) {
     if (!converterProcess) {
       rawMode = (format === "pcm" || format === "s16le") && "s16";
@@ -209,7 +228,9 @@ if (isToStdout) {
   for (let i = songIndex; i < amountOfSongs; ++i) {
     const options = perSongOptions[i];
     if (!options) continue;
-    const toStdoutValue = await toStdout({ index: i, options });
+    const toStdoutValue = await toStdout({
+      index: i, options, spessasynthLogging
+    });
     if (toStdoutValue === null) continue;
     const [ func, promise ] = toStdoutValue;
     const isLastSong = i === amountOfSongs-1;
@@ -218,17 +239,17 @@ if (isToStdout) {
     if (options.effects) {
       // In case of wav (false), stream it or with header
       // otherwise other pcm formats
-      effectParameterObject.rawMode ||= i ? "s16" : rawMode;
-      effectParameterObject.sendEOF ||= isLastSong;
-      effectParameterObject.effects = options.effects;
-      effectParameterObject.stdoutHeader &&= i ? undefined : stdoutHeader;
+      effectParameterObject!.rawMode ||= i ? "s16" : rawMode;
+      effectParameterObject!.sendEOF ||= isLastSong;
+      effectParameterObject!.effects = options.effects;
+      effectParameterObject!.stdoutHeader &&= i ? undefined : stdoutHeader;
 
-      [effectsProcess] = await applyExternalEffects(effectParameterObject);
+      [effectsProcess] = await applyExternalEffects<"stdout">(effectParameterObject!);
       destination = effectsProcess.stdin;
     }
 
     func?.(
-      destination ?? (
+      destination! ?? (
         originalDestination !== converterProcess?.stdin
           ? (dryRunStream ?? originalDestination)
           : originalDestination
@@ -248,7 +269,7 @@ if (isToStdout) {
   process.exit()
 }
 
-if (!isToStdout && !isToFile?.length > 0) {
+if (!isToStdout && !(isToFile?.length! > 0)) {
   if (dryRun) {
     console.error(
       formatStrings.warningText,
@@ -268,7 +289,7 @@ const showCursor = "\x1b[?25h",
       clearCurrentLine = "\x1b[2K",
       startOfLine = "\r";
 let isCursorHidden = true;
-const showFileList = (isDryRun, partial = false) => {
+const showFileList = (isDryRun: string | undefined, partial = false) => {
   const len = finalFileOutputs.length;
   for (let i = 0; i < len; ++i) {
     const obj = finalFileOutputs[i];
@@ -289,11 +310,8 @@ const showFileList = (isDryRun, partial = false) => {
       : "\b"
   )
 };
-/**
- * A small handler function only for specific signals
- * @param {String} signal signal name
- */
-const signalHandler = signal => {
+/** A small handler function only for specific signals */
+const signalHandler = (signal: NodeJS.Signals): void | never => {
   switch (signal) {
     case "SIGTSTP":
       isCursorHidden &&= false;
@@ -308,7 +326,7 @@ const signalHandler = signal => {
         clearInterval(renderTextsInterval)
         for (const worker of workers) worker.terminate()
       } catch (error) {
-        if (error.name !== "ReferenceError") {
+        if ((error as Error).name !== "ReferenceError") {
           console.error(error)
           return process.exit(isTermination ? 143 : 131);
         }
@@ -320,21 +338,22 @@ const signalHandler = signal => {
         + showCursor
       )
       process.exit(isTermination ? 143 : 131)
-      break;
     }
+    default:
+      throw new Error(`Unsupported signal ${signal}`)
   }
 };
 addEvent({ eventType: "toFileSIGTSTP", func: signalHandler })
 addEvent({ eventType: "toFileSIGTERM", func: signalHandler })
 addEvent({ eventType: "toFileSIGQUIT", func: signalHandler })
 addEvent({ eventType: "toFileSIGINT",
-  func: () => {
+  func: (): number => {
     // In case it hasn't even reached the starting point
     // of the main file mode loop
     try {
       clearInterval(renderTextsInterval)
     } catch (error) {
-      if (error.name === "ReferenceError") return process.exitCode = 130;
+      if ((error as ReferenceError).name === "ReferenceError") return process.exitCode = 130;
       console.error(error)
       return process.exitCode = 130;
     }
@@ -347,7 +366,7 @@ addEvent({ eventType: "toFileSIGINT",
       showFileList(dryRun, true)
       return process.exitCode = 130;
     }
-    const notENOENT = error => (
+    const notENOENT = (error: NodeJS.ErrnoException) => (
       error.code !== "ENOENT" && console.error(error)
     );
     for (const {files, finished} of finalFileOutputs) {
@@ -375,8 +394,8 @@ const {
 } = listOfOptions;
 // Calculates amountToRender (length of all songs combined)
 // before anything else so that the percentages are correct
-const perSongOptions = [];
-const progressBuffers = {
+const perSongOptions: perSongOptions[] = [];
+const progressBuffers: progressBuffersIntfc = {
   amountToRender: new SharedArrayBuffer(4),
   renderedAmount: new SharedArrayBuffer(4 * amountOfSongs),
   percentageDone: new SharedArrayBuffer(4 * amountOfSongs)
@@ -390,7 +409,7 @@ for (let i = songIndex; i < amountOfSongs; ++i) {
     index: i, ...options,
     onlyDuration: true,
     spessasynthLogging
-  });
+  }) as number | null;
   if (duration === null) continue;
   const durationRounded = Math.floor(duration * 100) / 100;
   progress.addToAmountToRender(durationRounded)
@@ -398,8 +417,8 @@ for (let i = songIndex; i < amountOfSongs; ++i) {
 
 // Loads soundfonts before doing the work
 // for memory usage reasons
-const sharedFilesMap = new Map();
-let promisesOfSharedFiles = [];
+const sharedFilesMap: Map<string, SharedArrayBuffer> = new Map();
+let promisesOfSharedFiles: Promise<void>[] | null = [];
 const {
   promises: {
     readFile: asyncReadFile,
@@ -418,12 +437,13 @@ for (let i = 0; i < filesListLength; ++i) {
         new Uint8Array(sharedBuffer).set(buffer, 0)
         sharedFilesMap.set(soundfontFile, sharedBuffer)
       })
+      .catch(() => undefined)
   )
 }
 await Promise.all(promisesOfSharedFiles)
 promisesOfSharedFiles = null;
 
-let calculateMaxThreads;
+let calculateMaxThreads: (cores?: number, fromUser?: boolean) => number;
 {
   /*
     This is managed this way so that
@@ -431,16 +451,17 @@ let calculateMaxThreads;
     every time the function starts and
     can't be changed accidentally
   */
-  let _maxThreads, beforeAmount;
+  let _maxThreads:  number | null | undefined,
+      beforeAmount: number | undefined;
   const OFFSET_MB = 100;
   /**
    * Calculates the amount of threads
-   * @param {Number}  cores    amount of cores available
-   * @param {Boolean} fromUser if the core count is from the user or it's automatic
+   * @param {Number}  [cores]    amount of cores available
+   * @param {Boolean} [fromUser] if the core count is from the user or it's automatic
    * @return {Number} threads count
    */
   calculateMaxThreads = (cores, fromUser) => {
-    if ((_maxThreads ??= cores) <= 0) {
+    if ((_maxThreads ??= cores as number) <= 0) {
       console.error(formatStrings.errorText,
         "Thread creation isn't possible with currently available RAM"
       )
@@ -474,36 +495,35 @@ let calculateMaxThreads;
 }
 // Starting the actual work
 const RENDER_TEXTS_DELAY = 500,
-      listOfPromises = new Map();
+      listOfPromises: Map<number, Promise<unknown>> = new Map();
 const { Worker } = await import("node:worker_threads"),
       { availableParallelism } = await import("node:os");
 const fileSizes = await getSizes(filesList);
-const resourceLimits = new function () {
+const resourceLimits = new (function () {
   const DEFAULT_MAX_OLD_GEN = 20;
-  const getSize = (index, previous) => (
+  const getSize = <T,>(index: T, previous: T): T => (
     (previous > index) ? previous : index
   );
-  let biggestFileSize = fileSizes.reduce(getSize) * 2 + 5;
+  let biggestFileSize = fileSizes.reduce(getSize<number>) * 2 + 5;
   if (biggestFileSize < DEFAULT_MAX_OLD_GEN) {
     biggestFileSize = DEFAULT_MAX_OLD_GEN;
   }
   return {
     maxOldGenerationSizeMb: biggestFileSize,
     maxYoungGenerationSizeMb: biggestFileSize / 2
-  };
-};
+  } satisfies partOfResorceLimits;
+} as resourceLimitsFuncType);
+
 const maxThreads = calculateMaxThreads(
   OMaxThreads ?? availableParallelism(), OMaxThreads !== undefined
 );
-const workers = [];
-let renderTextsInterval,
+const workers: WorkerType[] = [];
+let renderTextsInterval: NodeJS.Timeout | undefined,
     cpuUsageData = process.cpuUsage(),
-    finalFileOutputs = [];
-/**
- * Main function that renders progress text
- * @param {Progress} progressClass class used to get information
- */
-const renderTextsFunction = progressClass => {
+    finalFileOutputs: $_.finalFileOutputsIntfc[] = [];
+
+/** Main function that renders progress text */
+const renderTextsFunction = (progressClass: Progress) => {
   const moreInfos = showUsage ? (
     ` || ${cyan}${
       (process.memoryUsage.rss() / 1024**2).toFixed(2)
@@ -530,37 +550,36 @@ const renderTextsFunction = progressClass => {
 /**
  * Adds an event to target only once
  * and does nothing if listenerCount > 0
- * @param {*}        target    where to attach the event
- * @param {String}   eventName event name
- * @param {Function} func      function to use when the event fires
- * @return {(*|false)} the target or false if it exists
  */
-const addEventOnce = (target, eventName, func) => (
+const addEventOnce = (
+  target: WorkerType, eventName: string,
+  func: $_.promiseResolve | $_.promiseReject
+): WorkerType | false => (
   !target.listenerCount(eventName)
     && target.on(eventName, func)
 );
-/**
- * A function that coordinates the worker
- * @param {Function} resolve
- * @param {Function} reject
- * @this Array<Number, Worker>
- */
-const workerPromiseFunction = function (resolve, reject) {
+/** A function that coordinates the worker */
+const workerPromiseFunction = function (
+  this: [index: number, currentWorker: WorkerType],
+  resolve: $_.promiseResolve, reject: $_.promiseReject
+): void {
   const [index, currentWorker] = this;
   addEventOnce(currentWorker, "error", reject)
   addEventOnce(currentWorker, "exit", resolve)
 
-  currentWorker.on("message", message => {
+  currentWorker.on("message", (message: string): void => {
     renderTextsInterval ??= (
       !isVerboseLevelSet && (
         loadingAnimation?.kill(),
         process.stderr.write("\x1b[K")
       ),
-      noProgress ?? setInterval(
-        renderTextsFunction,
-        progressDelay ?? RENDER_TEXTS_DELAY,
-        progress
-      )
+      !noProgress
+        ? setInterval(
+          renderTextsFunction,
+          progressDelay ?? RENDER_TEXTS_DELAY,
+          progress
+        )
+        : undefined
     );
     if (message === "DONE_RENDERING"
         || message === "FAILED_INITIALIZATION") {
@@ -590,8 +609,11 @@ async function fileModeMain() {
     if (index >= amountOfSongs) break;
     const options = perSongOptions[index];
     if (!options) continue;
+    // Might have failed to read the file
+    const sharedSoundBank = sharedFilesMap.get(options.soundfontFile as string);
+    if (!sharedSoundBank) continue;
 
-    options.soundfontFile = sharedFilesMap.get(options.soundfontFile);
+    options.soundfontFile = sharedSoundBank;
     const workerData = {
       progressBuffers, options, FO_CONSTANTS,
       index, filesListLength,
@@ -601,7 +623,7 @@ async function fileModeMain() {
     };
     const existentWorker = workers[currentThread] !== undefined;
     const currentWorker = workers[currentThread] ??= new Worker(
-      import.meta.dirname+"/fileWriter_worker.mjs",
+      import.meta.dirname+"/fileWriter_worker.mts",
       { workerData, resourceLimits }
     );
 

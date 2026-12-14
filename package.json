@@ -21,21 +21,20 @@
   "license": "GPL-3.0-only",
   "author": "unixatch",
   "type": "module",
-  "main": "main.mjs",
+  "main": "main.mts",
   "min-release-age": "4",
   "preferGlobal": true,
-  "engines": {
-    "node": ">=20.11.0"
-  },
-  "bin": {
-    "spessoplayer": "main.mjs"
-  },
+  "engines": { "node": ">=20.11.0" },
+  "bin": { "spessoplayer": "main.mts" },
   "scripts": {
-    "prepublishOnly": "node prepublish.mjs",
-    "postinstall": "node install.mjs"
+    "prepublishOnly": "node prepublish.mts",
+    "postinstall": "node install.mts"
   },
-  "dependencies": {
-    "spessasynth_core": "^4.0.25"
+  "dependencies": { "spessasynth_core": "^4.0.25" },
+  "devDependencies": {
+    "@types/deno": "^2.7.0",
+    "@types/node": "^26.6.4",
+    "typescript": "^7.0.2"
   }
 }
 

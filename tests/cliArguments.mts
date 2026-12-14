@@ -7,7 +7,7 @@ const {
   manualMidi, manualSoundfont,
   generalCliArguments, perSongCliArguments,
   addOptionalCliArguments
-} = await import("./utils.mjs");
+} = await import("./utils.mts");
 
 // Shows the test's options
 if (process.argv.includes("-h")) {
@@ -25,10 +25,10 @@ if (process.argv.includes("-h")) {
 const indexOfParameter = "2";
 if (!process.argv.includes("--verbose")) {
   const args = [
-    "-i:2", manualMidi,        // Manually adding files
-    "-i:2", manualSoundfont,
-    ...globs.midis,           // Automatically adding files
-    ...globs.soundfonts,
+    "-i:2", manualMidi!,      // Manually adding files
+    "-i:2", manualSoundfont!,
+    ...globs!.midis,          // Automatically adding files
+    ...globs!.soundfonts,
     ...generalCliArguments(),
     ...perSongCliArguments,
     "--enable-spessasynth-warn-logging"
@@ -53,6 +53,7 @@ if (!process.argv.includes("--verbose")) {
     realTest.once("exit", resolve)
     realTest.once("error", reject)
   })
+    // @ts-expect-error since it's basically guaranteed to use it
     .then(process.exit)
     .catch(error => {
       console.error(error)
@@ -63,9 +64,11 @@ if (!process.argv.includes("--verbose")) {
 // Forked process
 const parsedScriptPath = parse(process.argv[1]);
 const CLI_PATH = (
-  globSync(`${parsedScriptPath.dir}/../**/*.mjs`)
-    .find(i => i.includes("cli.mjs"))
+  globSync(`${parsedScriptPath.dir}/../**/*.mts`)
+    .find(i => i.includes("cli.mts"))
 );
+if (!CLI_PATH) throw new ReferenceError("CLI_PATH cannot be undefined")
+
 const {
   manageVerboseOptions,
   actUpOnPassedArgs, Options
@@ -78,9 +81,11 @@ const debugLevelSpessoMsg = `Using variable DEBUG_LEVEL_SPESSO=${DEBUG_LEVEL_SPE
       debugFileSpessoMsg  = `Using variable DEBUG_FILE_SPESSO=${DEBUG_FILE_SPESSO}`;
 if (DEBUG_LEVEL_SPESSO && DEBUG_FILE_SPESSO) {
   const UTILS_PATH = (
-    globSync(`${parsedScriptPath.dir}/../**/*.mjs`)
-      .find(i => i.includes("utils/utils.mjs"))
+    globSync(`${parsedScriptPath.dir}/../**/*.mts`)
+      .find(i => i.includes("utils/utils.mts"))
   );
+  if (!UTILS_PATH) throw new ReferenceError("UTILS_PATH cannot be undefined")
+
   const { INFO_LVL, log } = await import(UTILS_PATH);
 
   log(INFO_LVL, debugLevelSpessoMsg)

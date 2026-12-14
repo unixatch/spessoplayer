@@ -25,9 +25,11 @@ import {
   formatStrings,
   fromInstant,
   log, Options, sep
-} from "./utils/utils.mjs"
+} from "./utils/utils.mts"
+import type * as $_ from "./types/cli.mts"
+import type { SpawnSyncReturns } from "node:child_process"
 
-function endsWithSupportedExtension(arg) {
+function endsWithSupportedExtension(arg: string) {
   return (
        arg.endsWith(".opus")  || arg.endsWith(".mp3" )
     || arg.endsWith(".wav" )  || arg.endsWith(".wave")
@@ -45,8 +47,8 @@ const regexes = {
   percentageNumber: /^([\d.]+)%$/
 };
 const testFunctions = {
-  stdout: set => set.has("-"),
-  help(set) {
+  stdout: (set: Set<string>) => set.has("-"),
+  help(set: Set<string>) {
     return (
       set.has("--help")
       || set.has("/help")
@@ -54,20 +56,20 @@ const testFunctions = {
       || set.has("/?")
     );
   },
-  loop(set) {
+  loop(set: Set<string>) {
     return (
       set.has("--loop")
       || set.has("/loop")
       || set.has("-l") || set.has("/l")
     );
   },
-  version(set) {
+  version(set: Set<string>) {
     return (
       set.has("--version") || set.has("/version")
       || set.has("-V") || set.has("/V")
     );
   },
-  uninstall(set) {
+  uninstall(set: Set<string>) {
     return (
       set.has("--uninstall") || set.has("/uninstall")
       || set.has("-u") || set.has("/u")
@@ -75,12 +77,8 @@ const testFunctions = {
   }
 };
 
-/**
- * Retrieves the first 20 bytes of a file
- * @param {String} path path of file
- * @return {Promise<String>} - first 20 bytes of file
- */
-async function get20BytesFromFile(path) {
+/** Retrieves the first 20 bytes of a file */
+async function get20BytesFromFile(path: string): Promise<string | never> {
   const {
     promise: readPromise,
     resolve, reject
@@ -88,7 +86,7 @@ async function get20BytesFromFile(path) {
 
   fs.createReadStream(path, { start: 0, end: 20 })
     .on("data", resolve)
-    .once("error", ({code, message, errno}) => {
+    .once("error", ({code, message, errno}: NodeJS.ErrnoException) => {
       let messageToPrint;
       switch (code) {
         case "EACCES":
@@ -110,23 +108,18 @@ async function get20BytesFromFile(path) {
       console.error(formatStrings.errorText, messageToPrint)
       reject(process.exit(errno))
     })
-  return (await readPromise)?.toString();
+  return (await (readPromise as Promise<Buffer>))?.toString();
 }
 /**
  * Manages/handles verbose options
- * @param {Object} variableObj
- * @param {String} variableObj.DEBUG_LEVEL_SPESSO  terminal value for verbosity
- * @param {String} variableObj.DEBUG_FILE_SPESSO   terminal value for file path
- * @param {String} variableObj.debugLevelSpessoMsg
- * @param {String} variableObj.debugFileSpessoMsg
- * @return {Promise<Boolean|undefined>} true if verboseLevel is set, false otherwise or undefined if it has found an env variable
+ * @return {Promise<Boolean|undefined>} true if verboseLevel is set, false otherwise or void if it has found an env variable
  */
 async function manageVerboseOptions({
   DEBUG_LEVEL_SPESSO,  DEBUG_FILE_SPESSO,
   debugLevelSpessoMsg, debugFileSpessoMsg
-}) {
+}: $_.manageVerboseOptionsIntfc<string>): Promise<[boolean, string[]]> {
   const newArguments = newArgs;
-  let isVerboseLevelSet,
+  let isVerboseLevelSet: string | undefined,
       newArgumentsLength = newArguments.length;
 
   // +++ verboseLevel section +++
@@ -165,7 +158,7 @@ async function manageVerboseOptions({
   for (let index = 0; index < newArgumentsLength; ++index) {
     const {
       [index]: argvString,
-      [index]: { 0: firstChar } = 0
+      [index]: { 0: firstChar } = ""
     } = newArguments;
     if (!argvString) continue;
 
@@ -191,24 +184,25 @@ async function manageVerboseOptions({
     newArguments
   ];
 }
-const setFilePromises = [];
-export const FO_CONSTANTS = {
+const setFilePromises: ReturnType<typeof setFile>[] = [];
+export const FO_CONSTANTS: $_.FO_CONSTANTS = {
   WAV_INDEX:  0, RAW_INDEX: 1,
   FLAC_INDEX: 2, MP3_INDEX: 3, OPUS_INDEX: 4
 };
 const newArgs = process.argv.slice(2);
 /**
- * Sets necessary variables in Options class for main.mjs
- * @param {String[]} [args]              - The process.argv to analyse
+ * Sets necessary variables in Options class for main.mts
  * @param {Boolean}  [isVerboseLevelSet] - if logging is enabled or not
- * @return {ChildProcess?} process that renders the loading animtion
+ * @return {Promise<Array<ChildProcess | undefined, () => void | undefined>>} process that renders the loading animation
  * @throws {ReferenceError} - if the next argument doesn't exist
  */
-const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
-  let lastParam,
-      lastIndex;
+const actUpOnPassedArgs = async (
+  args?: typeof process.argv, isVerboseLevelSet?: boolean
+): Promise<[$_.loadingAnimationProcType, $_.loadingAnimationCleanupFuncType]> | never => {
+  let lastParam: string | undefined,
+      lastIndex: string | undefined;
   const newArguments = args?.slice(2) ?? newArgs,
-        newArgumentsSet = new Set(newArguments);
+        newArgumentsSet: Set<string> = new Set(newArguments);
 
   if (newArguments.length === 0) {
     await help()
@@ -226,7 +220,8 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
     await uninstall()
     process.exit()
   }
-  let loadingAnimation, loadingAnimationCleanupFunc;
+  let loadingAnimation:            $_.loadingAnimationProcType,
+      loadingAnimationCleanupFunc: $_.loadingAnimationCleanupFuncType;
   if (!isVerboseLevelSet) loadingAnimationBlock: {
     const isWindows  = process.platform === "win32",
           executable = !isWindows ? "sh" : "cmd.exe";
@@ -241,7 +236,8 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
       try {
         loadingAnimation?.kill()
       } catch (error) {
-        if (error.message !== "Child process has already terminated") {
+        if (!(error instanceof TypeError)
+            && (error as Error).message !== "Child process has already terminated") {
           console.error(error)
         }
       }
@@ -271,7 +267,7 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
    * @return {(String|false)} parameter's name without initials and index
    *                          or false if it's not a valid parameter
    */
-  const manageParam = arg => {
+  const manageParam = (arg: string): string | false => {
     const noInitials = (
       arg[0] === "-" && arg.slice(arg[1] === "-" ? 2 : 1)
     ) || (
@@ -294,14 +290,14 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
     lastParam = undefined;
     lastIndex = undefined;
   };
-  const stdoutFileModeConflictError = () => {
+  const stdoutFileModeConflictError = (): never => {
     console.error(
       formatStrings.errorText,
       "Can't use both stdout and file mode at the same time"
     )
     process.exit(1)
   };
-  const setFileOutputs = (type, index, arg) => {
+  const setFileOutputs = (type: string, index: number, arg: string): void | never => {
     isStdout ??= testFunctions.stdout(newArgumentsSet);
     if (isStdout) stdoutFileModeConflictError()
     if (Options.getValue("daemon")) {
@@ -323,9 +319,10 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
    * @param {Function} [optionsFunc]  Options' method
    */
   const setLoopParameter = (
-    name, nextArg, func,
-    nameRequired, optionsFunc
-  ) => {
+    name: string, nextArg: string, func: $_setLoopParameterFunc,
+    nameRequired?: boolean,
+    optionsFunc?: $_optionsFuncType
+  ): ReturnType<typeof func> | void => {
     loopExists ??= testFunctions.loop(newArgumentsSet);
     if (!loopExists) {
       log(WARNING_LVL, `Skipping ${name} because loop isn't set`)
@@ -333,18 +330,18 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
     }
     return (
       nameRequired
-        ? func.call(undefined,
+        ? (func as $_setLoopParameterOptionsFunc).call(undefined,
           name, nextArg, lastIndex,
-          optionsFunc
+          optionsFunc as $_optionsFuncType
         )
-        : func(nextArg, lastIndex)
+        : (func as typeof setLoopFadeInterpolation)(nextArg, lastIndex)
     );
   };
   /**
    * Runs the logic that comes before setFile is run
    * @param {String} arg file to check and maybe run
    */
-  const runSetFile = arg => {
+  const runSetFile = (arg: string): void => {
     if (doneFileList[arg] === doneSymbol
         && lastParam !== "input") return;
     doneFileList[arg] = doneSymbol;
@@ -361,12 +358,10 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
     if (!lastParam) lastAutomaticFile = arg;
     groupSeparator &&= undefined;
   };
-  /** @type {Object<String, Symbol>} */
-  const doneFileList = Object.create(null),
+  const doneFileList: $_.doneFileList = Object.create(null),
         doneSymbol = Symbol("ALREADY_DONE");
 
-  /** @type {Object<String, Number>} */
-  const extLessFiles = Object.create(null);
+  const extLessFiles: $_.extLessFiles = Object.create(null);
   {
     // Loads extLessFiles with only basenames of the files.
     // Also code block just because of length variable
@@ -387,8 +382,8 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
   const newArgumentsLength = newArguments.length;
   let isStdout, loopExists, fileExists,
       indexOfSetFile = 0,
-      lastAutomaticFile,
-      groupSeparator;
+      lastAutomaticFile: string,
+      groupSeparator: boolean | undefined;
 
   global.fs ??= await import("node:fs");
   const { existsSync } = fs;
@@ -604,7 +599,7 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
         }
         setVolumeParameter(
           "reverb-volume", nextArg, lastIndex,
-          Options.reverbVolume
+          Options.reverbVolume as $_setVolumeFuncType
         )
         i++; break;
       }
@@ -629,7 +624,7 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
       case "nose":          case "hs": {
         const number = Number(lastIndex);
         isStdout ??= testFunctions.stdout(newArgumentsSet);
-        const isExternal = Options.externalEffectProcesser(number, isStdout);
+        const isExternal = Options.externalEffectProcesser(number);
         if (isExternal === false) {
           // This is because it'd sound weird
           // if it cuts off the effect at the end
@@ -768,7 +763,7 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
     if (Options.getValue("confirmation")) {
       infos = Options.getConfirmationTable();
 
-      if (Options.getValue("noTable")) {
+      if (Options.getValue("noTable") && infos) {
         for (const i of infos) console.error(i)
       } else {
         console.table(infos)
@@ -792,7 +787,9 @@ const actUpOnPassedArgs = async (args, isVerboseLevelSet) => {
  * @memberof module:cli
  * @return {Boolean} - whether or not it has found a similar file inside process.argv
  */
-const checkForIdenticalName = (path, extLessFiles) => {
+const checkForIdenticalName = (
+  path: string, extLessFiles: $_.extLessFiles
+): boolean => {
   const startOfExt = path.lastIndexOf(".");
   return extLessFiles[
     startOfExt === -1 ? path : path.substring(0, startOfExt)
@@ -807,7 +804,9 @@ const checkForIdenticalName = (path, extLessFiles) => {
  * @memberof module:cli
  * @return {(Promise|undefined)} - a new Promise that'll fulfill when the given function returns
  */
-const createSetFilePromise = (indexOfSetFile, func) => {
+const createSetFilePromise = (
+  indexOfSetFile: number, func: () => void
+): $_.setFileReturnType => {
   const lastSetFilePromise = setFilePromises[indexOfSetFile-1];
   return lastSetFilePromise?.then(func) ?? func();
 }
@@ -821,27 +820,25 @@ const createSetFilePromise = (indexOfSetFile, func) => {
  * @memberof module:cli
  * @return {String} generic log message
  */
-const getSetFileMessage = (type, msgArg, index) => {
+const getSetFileMessage = (
+  type: boolean, msgArg: string, index?: number
+): string => {
   const typeOfFile = type ? "midi" : "soundfont";
   return `Set ${typeOfFile} file to "${msgArg}" at index ${index}`;
 }
-/**
- * Sets a supported file inside a group in Options class
- * @param {module:typeDefinitions~setFileObjectParameters} setFileObjectParameters
- * @return {Promise<Promise|undefined>}
- */
+/** Sets a supported file inside a group in Options class */
 const setFile = async ({
   indexOfSetFile, extLessFiles,
   lastParam, lastIndex,
   groupSeparator,
   lastAutomaticFile, arg
-}) => {
+}: $_.setFileObjectParameters): Promise<$_.setFileReturnType> => {
   // Prevents any parameter getting here and
   // doing any undefined behaviour
   if (lastParam && lastParam !== "input") return;
 
   const fileMagicNumber = await get20BytesFromFile(arg);
-  let typeOfFile;
+  let typeOfFile: boolean;
   switch (true) {
     case fileMagicNumber.includes("MThd"):
       typeOfFile = true;
@@ -860,11 +857,12 @@ const setFile = async ({
   // Manual addition
   if (lastIndex || lastParam) {
     return createSetFilePromise(indexOfSetFile, async () => {
-      let needsToBeReplaced, setOfFiles;
+      let setOfFiles:        Set<string> | undefined,
+          needsToBeReplaced: boolean     | undefined;
       const files = Options.all.files;
 
       // Replaces the last soundfont it can reach if it needs to
-      if (!typeOfFile && files) {
+      if (!typeOfFile && files?.[inputIndex]) {
         setOfFiles = files[inputIndex];
         const fileMagicNumber = (
           setOfFiles instanceof Set
@@ -880,7 +878,7 @@ const setFile = async ({
       log(INFO_LVL,
         needsToBeReplaced
           ? `Replaced soundfont file from "${
-              setOfFiles.getIndex(0)
+              setOfFiles!.getIndex(0)
             }" to "${arg}" at index ${inputIndex}`
           : getSetFileMessage(typeOfFile, arg, inputIndex)
       )
@@ -1006,13 +1004,8 @@ const setFile = async ({
   });
   // --- END of automatic addition of files section ---
 }
-/**
- * Checks if the given number is an actual number
- * @param {*} number the value to check
- * @param {Boolean} [checkForInfinity] if it's also not Infinity
- * @return {Boolean} if it's an actual number or not
- */
-const isRealNumber = (number, checkForInfinity) => {
+/** Checks if the given number is an actual number */
+const isRealNumber = (number: unknown, checkForInfinity?: boolean): boolean => {
   const isNumber = typeof number === "number" && !Number.isNaN(number);
   return (
     checkForInfinity
@@ -1020,19 +1013,14 @@ const isRealNumber = (number, checkForInfinity) => {
       : isNumber
   );
 };
-/**
- * Translates the given strings into useful values
- * @param {String} arg argument of the parameter
- * @param {module:typeDefinitions~lastIndexGroupObject} lastIndex
- * @return {Object} infos about the argument
- */
-const getArgInfos = (arg, lastIndex) => ({
+/** Translates the given strings into useful values */
+const getArgInfos = (arg: string, lastIndex?: string): $_.getArgInfosValue => ({
   number: Number(arg),
   lastIndexNumber: Number(lastIndex),
   lastIndexString: lastIndex ?? "0"
 });
-const maybeTruncate = string => (
-  string?.length > 20
+const maybeTruncate = (string?: string) => (
+  string && string?.length > 20
     ? string.substring(0, 20) + "..."
     : string ?? "no argument"
 );
@@ -1048,11 +1036,13 @@ const invalidNumberString       = "isn't a valid number",
  * - loop-fade-start;
  * - loop-fade-duration;
  * @param {String}   name name of the parameter
- * @param {String}   arg  value of the parameter
- * @param {module:typeDefinitions~lastIndexGroupObject} lastIndex
  * @param {Function} func Options' dedicated parameter function
  */
-const setLoopParameterValue = (name, arg, lastIndex, func) => {
+const setLoopParameterValue = (
+  name: string, arg: string,
+  lastIndex: string | undefined,
+  func: $_optionsFuncType
+): void | never => {
   const argInfos = getArgInfos(arg, lastIndex);
   const { lastIndexNumber, lastIndexString } = argInfos;
   let number = argInfos.number;
@@ -1095,9 +1085,8 @@ const setLoopParameterValue = (name, arg, lastIndex, func) => {
 /**
  * Sets the Options.loopFadeInterpolation variable
  * @param {String} arg - the loop fade duration amount in seconds
- * @param {module:typeDefinitions~lastIndexGroupObject} lastIndex
  */
-const setLoopFadeInterpolation = (arg, lastIndex) => {
+const setLoopFadeInterpolation = (arg: string, lastIndex?: string): void | never => {
   const argInfos = getArgInfos(arg, lastIndex);
   const { number, lastIndexNumber, lastIndexString } = argInfos;
 
@@ -1139,11 +1128,13 @@ const setLoopFadeInterpolation = (arg, lastIndex) => {
 /**
  * Sets a loop parameter that uses seconds or a time format
  * @param {String}   name name of the parameter
- * @param {String}   arg  value of the parameter
- * @param {module:typeDefinitions~lastIndexGroupObject} lastIndex
  * @param {Function} func Options' dedicated parameter function
  */
-const setLoopParameterTimeValue = (name, arg, lastIndex, func) => {
+const setLoopParameterTimeValue = (
+  name: string, arg: string,
+  lastIndex: string | undefined,
+  func: $_optionsFuncType
+): void | never => {
   const {
     number, lastIndexNumber, lastIndexString
   } = getArgInfos(arg, lastIndex);
@@ -1159,8 +1150,8 @@ const setLoopParameterTimeValue = (name, arg, lastIndex, func) => {
     // ISO Time format checks
     const {
       groups: {optional: optionalTime}
-    } = timeStampMatch;
-    if (optionalTime?.length > 3) {
+    } = timeStampMatch as $_.timeStampMatch;
+    if (optionalTime?.length! > 3) {
       console.error(
         formatStrings.failedCliParamWithArg,
         `[${name}|${lastIndexString}]:`,
@@ -1215,11 +1206,12 @@ const setLoopParameterTimeValue = (name, arg, lastIndex, func) => {
 }
 /**
  * Sets the Options.sampleRate variable
- * @param {String} arg - the sample rate to set
- * @param {module:typeDefinitions~lastIndexGroupObject} lastIndex
+ * @param {String}  arg      - the sample rate to set
  * @param {Boolean} isStdout - if it's stdout mode
  */
-const setSampleRate = (arg, lastIndex, isStdout) => {
+const setSampleRate = (
+  arg: string, lastIndex: string | undefined, isStdout: boolean
+): void | never => {
   const {
     number, lastIndexNumber, lastIndexString
   } = getArgInfos(arg, lastIndex);
@@ -1252,9 +1244,9 @@ const setSampleRate = (arg, lastIndex, isStdout) => {
 }
 /**
  * Simply changes how the program should log
- * @param {String} arg - the level of how much it should log
+ * @param {(String | Number)} arg - the level of how much it should log
  */
-const setVerboseLevel = async (arg) => {
+const setVerboseLevel = async (arg?: string | number): Promise<void> => {
   const isFromUser = arg !== undefined;
   // Default
   arg ??= INFO_LVL;
@@ -1275,7 +1267,7 @@ const setVerboseLevel = async (arg) => {
   }
   console.error(
     formatStrings.failedCliParamWithArg,
-    "[verbose]:", maybeTruncate(arg), invalidNumberString
+    "[verbose]:", maybeTruncate(String(arg)), invalidNumberString
   )
   process.exit(1)
 }
@@ -1283,7 +1275,7 @@ const setVerboseLevel = async (arg) => {
  * Sets the Options.format variable for use in stdout mode
  * @param {String} arg - the format to use (similar to ffmpeg's -f)
  */
-const setFormat = arg => {
+const setFormat = (arg: string): void | never => {
   switch (arg) {
     case "wav": case "wave": {
       Options.addStringValue("format", "wave")
@@ -1314,9 +1306,8 @@ const setFormat = arg => {
 /**
  * Applies effects from the user's string passed through --effects
  * @param {String} arg - the comma-separeted string to parse
- * @param {module:typeDefinitions~lastIndexGroupObject} lastIndex
  */
-const setEffects = (arg, lastIndex) => {
+const setEffects = (arg: string, lastIndex?: string): void | never => {
   const regexListOfEffects = (
     "allpass|band|bandpass|bandreject|bass|bend|biquad" +
     "|chorus|channels|compand|contrast|dcshift|deemph|delay" +
@@ -1337,18 +1328,24 @@ const setEffects = (arg, lastIndex) => {
     //   <effect>[values]?
     isIncorrect: new RegExp(`^${regexGroupListGetter.source}[^,](?:${regexListOfEffects}).*$`).test(arg)
   }
+  type SoxEffectNames  = import("./types/mainFunctions.mts").SoxEffectNames
+  type effectsListType = import("./types/mainFunctions.mts").effectsListType
+
   if (regexTests.normalList || !regexTests.isIncorrect) {
-    const list = [
+    const list: effectsListType = [
       ...arg
         .matchAll(regexGroupListGetter)
-        .map(i => ({
-          effect: i[1],
-          values: (i[2])
-            ? i[2].split(
-              (i[2].includes(",")) ? "," : " "
+        .map(element => {
+          if (!element[1]) {
+            throw new TypeError(`${element[1]} is missing/empty`)
+          }
+          return {
+            effect: element[1] as SoxEffectNames,
+            values: element[2]?.split(
+              (element[2].includes(",")) ? "," : " "
             )
-            : undefined
-        }) )
+          }
+        })
     ];
 
     if (
@@ -1378,12 +1375,14 @@ const setEffects = (arg, lastIndex) => {
 /**
  * Sets a volume parameter
  * @param {String}   name name of the parameter
- * @param {String}   arg  value of the parameter
- * @param {module:typeDefinitions~lastIndexGroupObject} lastIndex
  * @param {Function} func Options' dedicated parameter function
  */
-const setVolumeParameter = (name, arg, lastIndex, func) => {
-  let chanVolArray, chanVolIndex;
+const setVolumeParameter = (
+  name: string, arg: string,
+  lastIndex: string | undefined, func: $_setVolumeFuncType
+): void | never => {
+  let chanVolArray: number[] | [] | undefined,
+      chanVolIndex: number   | undefined;
   const isChannelVolume = name === "channel-volume";
 
   if (isChannelVolume) {
@@ -1409,33 +1408,35 @@ const setVolumeParameter = (name, arg, lastIndex, func) => {
   } = getArgInfos(arg, lastIndex);
 
   if (regexes.areDecibels.test(arg)) {
-    const dB = Number(arg.match(regexes.decibelNumber)[1]);
-    let dBNumber = 10**(dB/(name === "reverb-volume" ? 20 : 10));
+    const dB = Number(arg.match(regexes.decibelNumber)![1]);
+    let dBNumber: number | number[] = (
+      10**(dB/(name === "reverb-volume" ? 20 : 10))
+    );
 
     if (isChannelVolume) dBNumber = (
-      chanVolArray[chanVolIndex] = dBNumber,
-      chanVolArray
+      chanVolArray![chanVolIndex!] = dBNumber,
+      chanVolArray as number[]
     )
     func.call(Options, lastIndexNumber, dBNumber)
     log(INFO_LVL,
       isChannelVolume
-        ? `Set ${name} of channel ${chanVolIndex} to ${chanVolArray[chanVolIndex]} at ${lastIndex} index`
+        ? `Set ${name} of channel ${chanVolIndex} to ${chanVolArray![chanVolIndex!]} at ${lastIndex} index`
         : `Set ${name} to ${dBNumber} at ${lastIndex} index`
     )
     return;
   }
   if (regexes.isPercentage.test(arg)) {
-    const percentage = Number(arg.match(regexes.percentageNumber)[1]);
-    let toFloat = percentage / 100;
+    const percentage = Number(arg.match(regexes.percentageNumber)![1]);
+    let toFloat: number | number[] = percentage / 100;
 
     if (isChannelVolume) toFloat = (
-      chanVolArray[chanVolIndex] = toFloat,
-      chanVolArray
+      chanVolArray![chanVolIndex!] = toFloat,
+      chanVolArray as number[]
     )
     func.call(Options, lastIndexNumber, toFloat)
     log(INFO_LVL,
       isChannelVolume
-        ? `Set ${name} of channel ${chanVolIndex} to ${chanVolArray[chanVolIndex]} at ${lastIndex} index`
+        ? `Set ${name} of channel ${chanVolIndex} to ${chanVolArray![chanVolIndex!]} at ${lastIndex} index`
         : `Set ${name} to ${toFloat} at ${lastIndex} index`
     )
     return;
@@ -1454,14 +1455,14 @@ const setVolumeParameter = (name, arg, lastIndex, func) => {
       Options, lastIndexNumber,
       isChannelVolume
         ? (
-          chanVolArray[chanVolIndex] = number,
-          chanVolArray
+          chanVolArray![chanVolIndex!] = number,
+          chanVolArray as number[]
         )
         : number
     )
     log(INFO_LVL,
       isChannelVolume
-        ? `Set ${name} of channel ${chanVolIndex} to ${chanVolArray[chanVolIndex]} at ${lastIndex} index`
+        ? `Set ${name} of channel ${chanVolIndex} to ${chanVolArray![chanVolIndex!]} at ${lastIndex} index`
         : `Set ${name} to ${number} at ${lastIndex} index`
     )
     return;
@@ -1477,7 +1478,7 @@ const setVolumeParameter = (name, arg, lastIndex, func) => {
  * Sets the Options.maxThreads variable
  * @param {String} arg - number of threads to set
  */
-const setMaxThreads = async (arg) => {
+const setMaxThreads = async (arg: string): Promise<void> => {
   const number = Number(arg);
   if (
     isRealNumber(number)
@@ -1499,7 +1500,7 @@ const setMaxThreads = async (arg) => {
  * Sets the Options.progressDelay variable
  * @param {String} arg - delay to set
  */
-const setProgressDelay = (arg) => {
+const setProgressDelay = (arg: string): void | never => {
   const number = Number(arg);
 
   // Default
@@ -1522,28 +1523,26 @@ const setProgressDelay = (arg) => {
 }
 /**
  * Sets the file path to the log file
- * @param {String} arg - Path to the log file
+ * @param {String} [arg] - Path to the log file
  */
-const setLogFilePath = arg => {
+const setLogFilePath = (arg?: string): void => {
   const pathToUse = arg || "./spesso.log";
   Options.addStringValue("logFilePath", pathToUse)
   log(INFO_LVL, `Set log-file path to ${pathToUse}`)
 }
-/**
- * Runs uninstall.mjs and uninstall spessoplayer
- */
+/** Runs uninstall.mts and uninstall spessoplayer */
 const uninstall = async () => {
   const { execSync } = await import("node:child_process");
-  const uninstallScriptPath = `${import.meta.dirname}${sep}uninstall.mjs`;
+  const uninstallScriptPath = `${import.meta.dirname}${sep}uninstall.mts`;
   const isGloballyInstalled = /spessoplayer/.test(execSync("npm ls -g").toString());
 
   try {
     log(INFO_LVL, `Launched ${uninstallScriptPath}`)
     execSync(`node ${uninstallScriptPath}`, {stdio: "inherit"})
-  } catch ({status}) {
-    switch (status) {
+  } catch ({status}: any) {
+    switch (status as SpawnSyncReturns<Buffer>["status"]) {
       case 0: break;
-      case 2: process.exit(status); break;
+      case 2: process.exit(status);
 
       default:
         console.error(
@@ -1561,14 +1560,15 @@ const uninstall = async () => {
 }
 /**
  * Shows the help text
- * @param {Object} [errorObject=""] - an object containing additional info that should be printed alongside help
  * @param {String} [errorObject.errorText=""] - error text that should be printed before helpText
  */
-const help = async ({ errorText = "" } = "") => {
-  const optional = text => normal+"["+dimGray+text+normal+"]",
-        grayBoldText = text => dimGrayBold+text+normal;
+const help = async (
+  { errorText = "" }: { errorText: string } = Object.create(null)
+): Promise<void> => {
+  const optional     = (text: string) => normal+"["+dimGray+text+normal+"]",
+        grayBoldText = (text: string) => dimGrayBold+text+normal;
   let multilineMode = 0;
-  const multiLine = text => {
+  const multiLine = (text: string) => {
     const lines = text.split("\n"),
           lengthOfLines = lines.length;
     for (let i = 0; i < lengthOfLines; ++i) {
@@ -1580,7 +1580,10 @@ const help = async ({ errorText = "" } = "") => {
     }
     return (multilineMode ||= 1, lines.join("\n"));
   };
-  const param = (text, secondText, complete) => {
+  const param = (
+    text: string[], secondText: string[],
+    complete?: boolean
+  ): string => {
     const length = complete ? text.length : secondText.length;
     for (let i = 0; i < length; ++i) {
       text[i] &&= green+text[i]+normal;
@@ -1961,9 +1964,7 @@ const help = async ({ errorText = "" } = "") => {
     }
   )
 }
-/**
- * Shows the version number taken from package.json
- */
+/** Shows the version number taken from package.json */
 const version = async () => {
   const fs = await import("node:fs");
   const packageJSONPath = `${import.meta.dirname}${sep}package.json`;
@@ -1976,7 +1977,10 @@ const version = async () => {
 
 export {
   manageVerboseOptions,
-  actUpOnPassedArgs,
-  Options
+  actUpOnPassedArgs, Options
+}
+export type {
+  setLoopParameterValue, setLoopParameterTimeValue,
+  setLoopFadeInterpolation
 }
 

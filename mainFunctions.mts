@@ -20,6 +20,18 @@
  * @module mainFunctions
  */
 
+import type {
+  BasicMIDI, BasicSoundBank,
+  SpessaSynthProcessor, SpessaSynthSequencer
+} from "spessasynth_core"
+import type { Readable as ReadableClass } from "node:stream"
+import type {
+  ChildProcess, ChildProcessWithoutNullStreams
+} from "node:child_process"
+
+import type { FO_CONSTANTS, loadingAnimationProcType } from "./types/cli.mts"
+import type * as $_ from "./types/mainFunctions.mts"
+
 const {
   getFilename,
   ERROR_LVL, WARNING_LVL,
@@ -30,30 +42,32 @@ const {
   newFileName,
   asyncSetTimeout,
   ffmpegExitHandler
-} = await import("./utils/utils.mjs");
+} = await import("./utils/utils.mts");
 
 let log = tmpLog;
 if (global.logThis) {
   log = tmpLog.bind(global.logThis);
   delete global.logThis;
 }
-let stream,
-    audioBuffer,
-    SpessaSynth,
-    child_process,
-    lastIndexOfGroup = 0,
-    doneStreaming = false,
-    fatalErrors;
-const midiList = [],
-      soundFontList = [];
+let stream:        $_.cachedModules.Stream,
+    audioBuffer:   $_.cachedModules.audioBuffer,
+    SpessaSynth:   $_.cachedModules.SpessaSynth,
+    child_process: $_.cachedModules.ChildProcess,
+    lastIndexOfGroup = 0, doneStreaming = false,
+    fatalErrors: string[];
+
+type soundFontListType = Array<
+  string | Buffer<ArrayBuffer> | SharedArrayBuffer
+  | BasicSoundBank
+>
+const midiList: BasicMIDI[] = [],
+      soundFontList: soundFontListType = [];
 
 /**
- * Simply returns an object containing ffmpeg's arguments in all supported formats
- * @param {String}  [outFile="pipe:1"]    file path to write to
- * @param {Boolean} [withoutBasics=false] if it shouldn't include the basic arguments
- * @return {module:typeDefinitions~ffmpegArgsObj} available formats in Object format
+ * Simply returns an object containing
+ * ffmpeg's arguments in all supported formats
  */
-function ffmpegArgs(outFile = "pipe:1", withoutBasics = false) {
+function ffmpegArgs(outFile = "pipe:1", withoutBasics = false): $_.ffmpegArgsObj {
   const BASIC_FFMPEG_ARGS = !withoutBasics ? [
     "-loglevel", "error",
     "-nostdin", // Necessary because of spawn and no shell
@@ -79,11 +93,22 @@ function ffmpegArgs(outFile = "pipe:1", withoutBasics = false) {
     ])
   };
 }
-/**
- * Manager for all type of formats
- * @param {module:typeDefinitions~formatObjectParameters} formatObjectParameters
- * @return {Promise<Function>} Either a piping function or a promise for piping
- */
+async function formatManager(obj: $_.formatObjectFileMode & {
+  readStream: $_.readStreamType<"fileMode">
+}): Promise<
+  $_.pipingFunctions.fileMode
+>
+/** Server only properties for formatManager */
+async function formatManager(obj: $_.formatObjectServer & {
+  readStream: $_.readStreamType
+}): Promise<
+  $_.pipingFunctions.serverMode
+>
+/** Stdout mode */
+async function formatManager(obj: $_.formatObjectStdout): Promise<
+  $_.pipingFunctions.stdout
+>
+/** Manager for all type of formats */
 async function formatManager({
   format = true,
   readStream, rawReadStream,
@@ -93,12 +118,20 @@ async function formatManager({
   stdoutHeader,
   promisesOfPrograms,
   outFile
-}) {
+}: $_.formatObjectParameters): Promise<$_.pipingFunctions.all> | never {
+  if (readStream === undefined && rawReadStream === undefined) {
+    throw new TypeError(
+      `One of:
+     \r  - readStream
+     \r  - rawReadStream
+     \ris required for function formatManager`
+    )
+  }
   /**
    * Error handler for readStream mainly but also for other streams
    * @param {Error} error error object from "error" event
    */
-  async function streamErrorHandling(error) {
+  async function streamErrorHandling(error: NodeJS.ErrnoException) {
     const { code, errno } = error;
 
     if ((process.argv.includes("-") || fileOutputs)
@@ -119,34 +152,57 @@ async function formatManager({
     }
     log(ERROR_LVL, `Ignored error ${underline+code}`)
   }
+  /** No function was passed so it gets created */
+  function addPipingFunction(): $_.pipingFunctions._stdout
+  /** Similar to the one without arguments */
+  function addPipingFunction(func: $_.pipingFunctions._stdout): typeof func
+  /** Has almost everything: child process' stdins, write streams, void, etc... */
+  function addPipingFunction(func: $_.pipingFunctions._fileMode): typeof func
+  /** Very similar to stdout's version but with a ServerResponse included */
+  function addPipingFunction(func: $_.pipingFunctions._serverMode): typeof func
   /**
    * Sets a function to pipingFunction variable
    * to be used later on for writing data
    * @param {Function} [func] custom function to set
    * @return {Function} the function that it has been set
    */
-  function addPipingFunction(func) {
+  function addPipingFunction(func?: $_.pipingFunctions._all): typeof func {
     return (!func)
-      ? pipingFunction = (whereToConnect, end, noPipe = false) => {
+      ? pipingFunction = (
+        whereToConnect: $_.whereToConnectType,
+        end: boolean, noPipe = false
+      ): $_.readStreamType | void => {
         if (noPipe) return addErrorEventToDest(
-          readStream.once("error", streamErrorHandling)
+          readStream!.once("error", streamErrorHandling)
         );
         addErrorEventToDest(
-          readStream
+          readStream!
             .once("error", streamErrorHandling)
             .pipe(whereToConnect, { end })
         )
       }
       : pipingFunction = func;
   }
+  /** readStream as destination */
+  function addErrorEventToDest(dest: Extract<
+    $_.formatDestType, $_.readStreamType
+  >): typeof dest
+  /** ChildProcess case */
+  function addErrorEventToDest(dest: Extract<
+    $_.formatDestType, ChildProcessWithoutNullStreams["stdin"]
+  >, altThis: ChildProcess): typeof altThis
+  /** General case where it just returns the destination */
+  function addErrorEventToDest(dest: $_.formatDestType): typeof dest
   /**
    * Sets the error event handler on the stream at index 0
    * while also avoiding adding an already set handler
-   * @param {Stream} dest      where the data goes
-   * @param {Stream} [altThis] alternative value to return after setting up the event handler
+   * @param {$_.formatDestType}              dest      where the data goes
+   * @param {ChildProcessWithoutNullStreams} [altThis] alternative value to return after setting up the event handler
    * @return {Stream} destination that has been set
    */
-  function addErrorEventToDest(dest, altThis) {
+  function addErrorEventToDest(
+    dest: $_.formatDestType, altThis?: ChildProcess
+  ): $_.formatDestType | typeof altThis {
     const finalDest = altThis ?? dest,
           boundFunction = streamErrorHandling.bind(finalDest),
           reversedListOfEvents = dest.listeners("error").reverse();
@@ -156,7 +212,7 @@ async function formatManager({
         : (dest.once("error", boundFunction), finalDest)
     );
   }
-  let spawn;
+  let spawn: $_.cachedModules.ChildProcess["spawn"] | undefined;
   if (format !== "wave" && format !== ""
       && Array.isArray(outFile)) {
     ({ spawn } = child_process ??= await import("node:child_process"));
@@ -164,14 +220,14 @@ async function formatManager({
 
   const isStdout = format !== true,
         isToFile = format === true;
-  let pipingFunction;
+  let pipingFunction: $_.pipingFunctions._all;
   switch (format) {
     case "wave":
-    case /^.*(?:\.wav|\.wave)$/.test(outFile): {
+    case /^.*(?:\.wav|\.wave)$/.test(outFile as string): {
       let doneSettingUpMsg = "Done setting up";
       if (isToFile) {
-        const newName = newFileName(outFile, createNewFileNameAnyway);
-        fileOutputs[fileOutputs.indexOf(outFile)] = newName;
+        const newName = newFileName(outFile as string, createNewFileNameAnyway);
+        fileOutputs![fileOutputs!.indexOf(outFile as string)] = newName;
         outFile = newName;
         doneSettingUpMsg = "Done setting up wav outFile";
       }
@@ -190,18 +246,21 @@ async function formatManager({
             addErrorEventToDest,
             promisesOfPrograms,
             stdout: "ignore",
-            destination: outFile, effects
+            destination: outFile as string, effects
           })
         }
         if (isStdout) log(INFO_LVL, doneSettingUpMsg)
         break;
       }
       if (isToFile) {
-        const output = fs.createWriteStream(outFile, {fd: dryRun && fs.openSync(outFile, "r+")});
-        addPipingFunction((whereToConnect, end) => {
+        const output = fs.createWriteStream(
+          outFile as string,
+          {fd: dryRun && fs.openSync(outFile as string, "r+")}
+        );
+        addPipingFunction((_whereToConnect?: $_.whereToConnectType, end?: boolean) => {
           output.write(stdoutHeader ?? "")
           addErrorEventToDest(
-            readStream
+            readStream!
               .once("error", streamErrorHandling)
               .pipe(output, { end })
           )
@@ -218,19 +277,27 @@ async function formatManager({
       break;
     }
     case Array.isArray(outFile): {
+      if (!FO_CONSTANTS) {
+        throw new TypeError("FO_CONSTANTS is required in this case")
+      }
+      type formatsType = {
+        [key in 4 | 3 | 2]: string
+      } & {
+        [key: number | string]: string
+      }
       const formatsUsed = [],
-            combinedFfmpegArgs = [];
-      const formats = {
+            combinedFfmpegArgs: string[] = [];
+      const formats: formatsType = {
         [FO_CONSTANTS.OPUS_INDEX]: "opus",
         [FO_CONSTANTS.MP3_INDEX ]: "mp3",
         [FO_CONSTANTS.FLAC_INDEX]: "flac"
       };
-      for (const index of outFile) {
-        const actualOutFile = fileOutputs[index];
+      for (const index of outFile as number[]) {
+        const actualOutFile = fileOutputs![index];
         if (!actualOutFile) continue;
 
         const newName = newFileName(actualOutFile, createNewFileNameAnyway);
-        fileOutputs[fileOutputs.indexOf(actualOutFile)] = newName;
+        fileOutputs![fileOutputs!.indexOf(actualOutFile)] = newName;
 
         /*
            For dry-run mode it prints to stdout and
@@ -251,7 +318,7 @@ async function formatManager({
           : formatsUsed.join(", ") + " outFiles"
       }`;
 
-      const ffmpeg = spawn(
+      const ffmpeg = spawn!(
         "ffmpeg", combinedFfmpegArgs,
         {
           stdio: ["pipe", (dryRun ? "ignore" : "pipe"), "pipe"],
@@ -270,18 +337,18 @@ async function formatManager({
           stdoutHeader, readStream,
           addErrorEventToDest,
           promisesOfPrograms,
-          stdout: ffmpeg.stdin, effects
+          stdout: ffmpeg.stdin!, effects
         })
         log(INFO_LVL, doneSettingUpMsg)
         break;
       }
-      ffmpeg.stderr.on("data", data => {
+      ffmpeg.stderr!.on("data", data => {
         (fatalErrors ??= []).push(data.toString())
       })
       promisesOfPrograms.push(
-        new Promise((resolve, reject) => {
+        new Promise<number>((resolve, reject) => {
           ffmpeg
-            .once("exit", exitCode => {
+            .once("exit", (exitCode: number) => {
               log(DEBUG_LVL, "Ffmpeg exited")
               ffmpegExitHandler.call({ stderr: fatalErrors }, exitCode, resolve)
             })
@@ -291,11 +358,11 @@ async function formatManager({
       log(DEBUG_LVL, "Added ffmpeg promise")
 
       addPipingFunction(() => {
-        ffmpeg.stdin.write(stdoutHeader)
+        ffmpeg.stdin!.write(stdoutHeader)
         addErrorEventToDest(
-          readStream
+          readStream!
             .once("error", streamErrorHandling)
-            .pipe(ffmpeg.stdin),
+            .pipe(ffmpeg.stdin!),
           ffmpeg
         )
       })
@@ -303,10 +370,10 @@ async function formatManager({
       break;
     }
     case "pcm": case "s16le": case "f32le":
-    case /^.*\.(?:s16le|f32le|pcm)$/.test(outFile): {
+    case /^.*\.(?:s16le|f32le|pcm)$/.test(outFile as string): {
       if (isToFile) {
-        const newName = newFileName(outFile, createNewFileNameAnyway);
-        fileOutputs[fileOutputs.indexOf(outFile)] = newName;
+        const newName = newFileName(outFile as string, createNewFileNameAnyway);
+        fileOutputs![fileOutputs!.indexOf(outFile as string)] = newName;
         outFile = newName;
       }
       if (dryRun) outFile = dryRun;
@@ -321,14 +388,18 @@ async function formatManager({
               addErrorEventToDest,
               promisesOfPrograms,
               rawMode: (
-                format === "s16le" || format === "pcm"
+                (outFile as string).endsWith(".s16le") ||
+                (outFile as string).endsWith(".pcm")
                   ? "s16" : "f32"
               ),
-              destination: outFile, effects
+              destination: outFile as string, effects
             })
           )[0].stdin;
         }
-        output ??= fs.createWriteStream(outFile, {fd: dryRun && fs.openSync(outFile, "r+")});
+        output ??= fs.createWriteStream(
+          outFile as string,
+          {fd: dryRun && fs.openSync(outFile as string, "r+")}
+        );
       } else {
         output = res ?? process.stdout;
         if (dryRun) output = fs.createWriteStream(dryRun, {fd: fs.openSync(dryRun, "r+")});
@@ -338,13 +409,13 @@ async function formatManager({
           ? "Done setting up" + ((dryRun) ? " dry run" : "")
           : "Done setting up pcm outFile" + ((dryRun) ? " in dry run mode" : "")
       )
-      addPipingFunction((whereToConnect, end, noPipe = false) => {
+      addPipingFunction((whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
         const rawStream = rawReadStream ?? readStream;
         if (noPipe) return addErrorEventToDest(
-          readStream.once("error", streamErrorHandling)
+          readStream!.once("error", streamErrorHandling)
         );
         addErrorEventToDest(
-          rawStream
+          rawStream!
             .once("error", streamErrorHandling)
             .pipe(whereToConnect ?? output, { end })
         )
@@ -357,13 +428,14 @@ async function formatManager({
       if (isToFile) break;
 
       const doneSettingUpMsg = "Done setting up" + ((dryRun) ? " dry run" : "");
-      addPipingFunction((whereToConnect, end, noPipe = false) => {
-        const destination = res ?? whereToConnect;
+      addPipingFunction((whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
+        type _destType = import("node:http").ServerResponse | typeof whereToConnect
+        const destination: _destType = res ?? whereToConnect;
         if (noPipe) return addErrorEventToDest(
-          readStream.once("error", streamErrorHandling)
+          readStream!.once("error", streamErrorHandling)
         );
         addErrorEventToDest(
-          readStream
+          readStream!
             .once("error", streamErrorHandling)
             .pipe(destination, { end })
         )
@@ -371,12 +443,12 @@ async function formatManager({
       log(INFO_LVL, doneSettingUpMsg)
     }
   }
-  return pipingFunction;
+  return pipingFunction!;
 }
 /**
  * Calculates the sample count to use
- * @param {module:typeDefinitions~sampleCountObjectParameters} sampleCountObjectParameters
- * @return {module:typeDefinitions~getSampleCountObj} object containing loopDetectedInMidi and sampleCount
+ * @param {object} sampleCountObjectParameters
+ * @return {object} object containing loopDetectedInMidi and sampleCount
  */
 function getSampleCount({
   midi,
@@ -385,7 +457,7 @@ function getSampleCount({
   loopStart = midi.midiTicksToSeconds(midi.loop.start),
   loopEnd, hardStop,
   loopFade, loopFadeStart = 1, loopFadeDuration = 4,
-}) {
+}: $_.sampleCountObjectParameters): $_.getSampleCountObj {
   // Spessasynth loop detection
   const loopDetectedInMidi = midi.loop.start > 0;
   if (loopDetectedInMidi) {
@@ -395,13 +467,13 @@ function getSampleCount({
 
   let sampleCount,
       durationInSeconds = midi.duration;
-  if (loopAmount > 0) {
+  if (loopAmount && loopAmount > 0) {
     const end = (
       !loopDetectedInMidi
         ? durationInSeconds - (loopEnd ?? 0)
         : loopEnd
     );
-    const durationWithoutLoopPoints = end - loopStart;
+    const durationWithoutLoopPoints = end! - loopStart;
     if (loopFade) loopAmount++
 
     durationInSeconds += durationWithoutLoopPoints * loopAmount;
@@ -434,14 +506,11 @@ function getSampleCount({
     )
   };
 }
-/**
- * Pretty print SpessaSynth errors
- * @param {Error}  errorObj
- * @param {String} errorObj.name    type of error
- * @param {String} errorObj.message error message
- * @param {String} filename
- */
-function prettyLogSpessaSynthErrors({name: eName, message: eMessage}, filename) {
+/** Pretty print SpessaSynth errors */
+function prettyLogSpessaSynthErrors(
+  {name: eName, message: eMessage}: {name: string, message: string},
+  filename: string
+): null {
   let message;
   switch (eName) {
     case "SyntaxError":
@@ -459,10 +528,36 @@ function prettyLogSpessaSynthErrors({name: eName, message: eMessage}, filename) 
   )
   return null;
 }
+/** onlyDuration was passed & enabled (file mode) */
+async function initSpessaSynth(obj: $_.initObjFileModeParam & {
+  onlyDuration: true
+}): Promise<$_.getSampleCountObj["durationInSeconds"] | null>
+
+/** Complete file mode */
+async function initSpessaSynth(obj: $_.initObjFileModeParam): Promise<
+  $_.initSpessaSynthObj | null
+>
+
+/** onlySampleCount &| basicMIDIRequired enabled */
+async function initSpessaSynth(obj: $_.initObjectBaseParam & {
+  onlySampleCount: true, basicMIDIRequired: boolean
+}): Promise<
+  | $_.basicMIDIRequiredTuple
+  | $_.getSampleCountObj["sampleCount"] | null
+>
+
+/** onlySampleCount enabled + basicMIDIRequired's default */
+async function initSpessaSynth(obj: $_.initObjectBaseParam & {
+  onlySampleCount: true
+}): Promise<$_.basicMIDIRequiredTuple | null>
+
+/** Complete and normal, any other mode than file mode */
+async function initSpessaSynth(obj: $_.initObjectParameters): Promise<
+  $_.initSpessaSynthObj | null
+>
 /**
  * Initializes all the required variables for spessasynth_core usage
- * @param {module:typeDefinitions~initObjectParameters} initObjectParameters
- * @return {Promise<module:typeDefinitions~initSpessaSynthObj|Number|null>} initSpessaSynthObj
+ * @return {Promise<object|Array<number | BasicMIDI>|Number|null>} initSpessaSynthObj or an array or the sampleCount or null if it fails
  */
 async function initSpessaSynth({
   loopAmount = 0,
@@ -477,30 +572,33 @@ async function initSpessaSynth({
   isToFile = false,
   onlySampleCount = false, onlyDuration = false,
   basicMIDIRequired = true, spessasynthLogging, hardStop = false
-}) {
+}: $_.initObjectParameters): Promise<
+  $_.initSpessaSynthObj | $_.basicMIDIRequiredTuple
+  | number | null
+> {
   const {
     BasicMIDI,
     SoundBankLoader,
     SpessaSynthProcessor,
     SpessaSynthSequencer,
-    SpessaLog, DEFAULT_PERCUSSION
+    SpessaLog, MIDI_DRUM_CHANNEL
   } = SpessaSynth ??= await import("spessasynth_core");
   if (onlySampleCount || onlyDuration || isToFile) {
     const { info, warning } = spessasynthLogging;
-    SpessaLog.infoEnabled = info;
-    SpessaLog.warnEnabled = warning;
+    if (info    !== undefined) SpessaLog.infoEnabled = info;
+    if (warning !== undefined) SpessaLog.warnEnabled = warning;
   }
 
-  let midi;
+  let midi: BasicMIDI;
   try {
     midi = (
-      (onlyDuration || isToFile)
-        ? BasicMIDI.fromArrayBuffer(fs.readFileSync(midiFile))
+      (onlyDuration || isToFile)    // @ts-expect-error node's Buffers in this way don't cause issues
+        ? BasicMIDI.fromArrayBuffer(fs.readFileSync(midiFile)) // @ts-expect-error
         : midiList[index] ??= BasicMIDI.fromArrayBuffer(fs.readFileSync(midiFile))
     );
   } catch (error) {
     return prettyLogSpessaSynthErrors(
-      error, midiFile
+      (error as SyntaxError | RangeError), midiFile
     );
   }
   const infiniteLoopStart = Math.abs(midi.loop.start) === Infinity && "start";
@@ -537,16 +635,16 @@ async function initSpessaSynth({
       lastIndexOfGroup = indexOfGroup;
     }
     soundFontList[indexOfGroup] ??= (
-      isToFile ? soundfontFile : fs.readFileSync(soundfontFile)
+      isToFile ? soundfontFile : fs.readFileSync(soundfontFile as string)
     );
   }
   // Handles @<miditicks> syntax
   let areMidiTicks_Start, areMidiTicks_End;
-  if (loopStart?.length) {
+  if (typeof loopStart === "string") {
     areMidiTicks_Start = true;
     loopStart = Number(loopStart.substring(1));
   }
-  if (loopEnd?.length) {
+  if (typeof loopEnd === "string") {
     areMidiTicks_End = true;
     loopEnd = Number(loopEnd.substring(1));
   }
@@ -560,11 +658,11 @@ async function initSpessaSynth({
     loopAmount,
     loopStart: (
       areMidiTicks_Start
-        ? midi.midiTicksToSeconds(loopStart) : loopStart
+        ? midi.midiTicksToSeconds(loopStart!) : loopStart
     ),
     loopEnd: (
       areMidiTicks_End
-        ? midi.midiTicksToSeconds(loopEnd) : loopEnd
+        ? midi.midiTicksToSeconds(loopEnd!) : loopEnd
     ),
     hardStop, loopFade, loopFadeDuration, loopFadeStart
   });
@@ -574,13 +672,13 @@ async function initSpessaSynth({
   );
   if (onlyDuration) return durationInSeconds;
 
-  if (loopStart > 0 && !loopDetectedInMidi) {
+  if (loopStart! > 0 && !loopDetectedInMidi) {
     // ((midi.timeDivision * midi.tempoChanges[0].tempo)/60) * loopStart;
     midi.loop.start = (
       areMidiTicks_Start
           // Miditicks format
-        ? loopStart
-        : midi.secondsToMIDITicks(loopStart)
+        ? loopStart!
+        : midi.secondsToMIDITicks(loopStart!)
     );
   }
   if (loopEnd && loopEnd !== midi.duration && !loopDetectedInMidi) {
@@ -596,11 +694,13 @@ async function initSpessaSynth({
   // it's a reference and not a copy next time
   if (Buffer.isBuffer(soundFontList[indexOfGroup])
       || soundFontList[indexOfGroup] instanceof SharedArrayBuffer) {
-    try {
+    try {                                                           // @ts-expect-error
       soundFontList[indexOfGroup] = SoundBankLoader.fromArrayBuffer(soundFontList[indexOfGroup]);
     } catch (error) {
       return prettyLogSpessaSynthErrors(
-        error, soundfontFile
+        (error as Error),
+        typeof soundfontFile !== "string"
+          ? `${midiFile}'s soundbank` : soundfontFile
       );
     }
   }
@@ -612,13 +712,13 @@ async function initSpessaSynth({
   // Drum channel volume change
   if (drumsVolume !== undefined) {
     let foundDrums = (
-      synth.midiChannels[DEFAULT_PERCUSSION].drumChannel
-        ? DEFAULT_PERCUSSION : undefined
+      synth.midiChannels[MIDI_DRUM_CHANNEL].drumChannel
+        ? MIDI_DRUM_CHANNEL : undefined
     );
     if (!foundDrums) for (const c of synth.midiChannels) {
       if (c.drumChannel) { foundDrums = c.channel; break; }
     }
-    synth.midiChannels[foundDrums ?? DEFAULT_PERCUSSION]
+    synth.midiChannels[foundDrums ?? MIDI_DRUM_CHANNEL]
       .setSystemParameter("gain", drumsVolume)
   }
   // Channel volume change
@@ -632,13 +732,14 @@ async function initSpessaSynth({
     }
   }
   if (externalEffects === false) {
-    synth.setSystemParameter("reverbGain", reverbVolume)
+    synth.setSystemParameter("reverbGain", reverbVolume!)
   }
   synth.soundBankManager.addSoundBank(
-    soundFontList[indexOfGroup],
+    soundFontList[indexOfGroup] as BasicSoundBank,
     "main"
   )
-  await synth.processorInitialized
+  // Awaits possible soundbank decompression
+  await synth.ready
   const seq = new SpessaSynthSequencer(synth);
   try {
     seq.loadNewSongList([midi])
@@ -647,7 +748,7 @@ async function initSpessaSynth({
     seq.play();
   } catch (error) {
     return prettyLogSpessaSynthErrors(
-      error, midiFile
+      (error as Error), midiFile
     );
   }
 
@@ -667,15 +768,17 @@ async function initSpessaSynth({
  * @example
  * applyExternalEffects({ program: "sox", stdoutHeader, readStream })
  */
-async function applyExternalEffects({
-  program,
-  stdoutHeader, readStream,
-  addErrorEventToDest,
-  promisesOfPrograms,
-  stdout = process.stdout,
-  destination = "-", effects,
-  sampleRate = 48000, rawMode, sendEOF = true
-}) {
+async function applyExternalEffects<T extends string>(
+  {
+    program,
+    stdoutHeader, readStream,
+    addErrorEventToDest,
+    promisesOfPrograms,
+    stdout = process.stdout,
+    destination = "-", effects,
+    sampleRate = 48000, rawMode, sendEOF = true
+  }: $_.effectsObjectParams<T>
+): Promise<[ChildProcessWithoutNullStreams, Promise<unknown>[]]> {
   /*
     ffmpeg
       -i -
@@ -685,21 +788,18 @@ async function applyExternalEffects({
         pipe:1
   */
   const { spawn } = child_process ??= await import("node:child_process");
-  // In case it's custom
-  if (effects[0]?.effect) {
-    // cloning the effects array so that it can be unpacked
-    const oldEffectsArray = [...effects];
-    effects.length = 0;
-    oldEffectsArray
-      .forEach(({ effect, values }) => {
-        if (values) {
-          effects.push(effect, ...values)
-          return;
-        }
-        effects.push(effect)
-      })
+  // cloning the effects array so that it can be unpacked
+  const oldEffectsArray = [...effects as $_.effectsListType];
+  effects.length = 0;
+  for (const { effect, values } of oldEffectsArray) {
+    if (values) {
+      (effects as $_.flattenEffectsList).push(effect, ...values)
+      continue
+    }
+    (effects as $_.flattenEffectsList).push(effect)
   }
-  const soxArgs = [];
+
+  const soxArgs: string[] = [];
   if (rawMode) {
     // Raw support, here's an example:
     //   sox -r 48000 -c 2 -e floating-point -t f32 -L - \
@@ -707,15 +807,15 @@ async function applyExternalEffects({
     soxArgs.push(
       "--type", rawMode,
       "--encoding", (rawMode === "f32") ? "floating-point" : "signed-integer",
-      "--rate", sampleRate, "--channels", "2",
+      "--rate", `${sampleRate}`, "--channels", "2",
       "--endian", "little", "-",
-      "--type", rawMode, destination, ...effects
+      "--type", rawMode, destination, ...effects as $_.flattenEffectsList
     )
   } else {
     soxArgs.push(
       "--type", "wav", "-",
       "--type", "wav", destination,
-      ...effects
+      ...effects as $_.flattenEffectsList
     )
   }
   const sox = spawn(program, soxArgs, {
@@ -728,7 +828,7 @@ async function applyExternalEffects({
       .join(" ")
   )
 
-  sox.stderr.on("data", (data) => {
+  sox.stderr.on("data", (data: Buffer): void => {
     const stringOfError = data.toString();
     const connectionResetRegex = /sox FAIL sox: `-' error writing output file: Connection reset by peer\n/g,
           noSeekWarning = /\n*sox WARN \w*:.*can't seek.*\n*/g;
@@ -765,8 +865,8 @@ async function applyExternalEffects({
     )
   })
   promisesOfPrograms.push(
-    new Promise((resolve, reject) => {
-      sox.once("exit", exitCode => {
+    new Promise<number>((resolve, reject): void => {
+      sox.once("exit", (exitCode: number) => {
         if (!exitCode) {
           log(DEBUG_LVL, "SoX exited successfully")
           return resolve(exitCode);
@@ -785,12 +885,25 @@ async function applyExternalEffects({
   )
   log(DEBUG_LVL, "Added SoX promise")
 
-  if (stdout !== "pipe") sox.stdout.pipe(stdout, { end: sendEOF })
+  if (stdout !== "pipe") sox.stdout.pipe(
+    stdout as NodeJS.WriteStream, { end: sendEOF }
+  )
   if (stdoutHeader && !rawMode) sox.stdin.write(stdoutHeader)
-  addErrorEventToDest?.(readStream?.pipe?.(sox.stdin) ?? sox.stdin)
+  addErrorEventToDest?.(
+    readStream?.pipe?.(sox.stdin)
+      ?? sox.stdin
+  )
   log(INFO_LVL, "Finished setting up SoX")
   return [sox, promisesOfPrograms];
 }
+/** Normal case for toFileSignalNames */
+function addEvent(obj: {
+  eventType: $_.toFileSignalNames, func: $_.addEventFunc
+}): boolean
+/** Normal signals are ok */
+function addEvent(obj: {
+  eventType: NodeJS.Signals | "stdoutExit", func?: undefined
+}): boolean | void
 /**
  * Adds events to process
  * @param  {Object}   eventObjectParameters
@@ -800,7 +913,7 @@ async function applyExternalEffects({
  * @example
  * addEvent({ eventType: "SIGINT" })
  */
-function addEvent({ eventType, func }) {
+function addEvent({ eventType, func }: $_.addEventParamIntfc): boolean | void {
   /**
    * Adds an event,
    * then it checks if it actually has been added
@@ -811,7 +924,9 @@ function addEvent({ eventType, func }) {
    * @param {Function} funcToAdd        function to add and check
    * @return {Boolean} true if it has been added or false otherwise
    */
-  function addAndCheckEvent(eventTypeTocheck, funcToAdd) {
+  function addAndCheckEvent<T extends "exit" | NodeJS.Signals>(
+    eventTypeTocheck: T, funcToAdd: $_.addEventFunc<T>
+  ): boolean {
     return (
       process
         .on(eventTypeTocheck, funcToAdd)
@@ -820,17 +935,22 @@ function addEvent({ eventType, func }) {
     );
   }
   switch (eventType) {
+    case "toFileSIGTSTP": case "toFileSIGTERM":
+    case "toFileSIGQUIT": case "toFileSIGINT":
+      if (!(func instanceof Function)) {
+        throw new TypeError(`${eventType} needs a function`)
+      }
     case "toFileSIGTSTP": {
-      return addAndCheckEvent("SIGTSTP", func);
+      return addAndCheckEvent("SIGTSTP", func as $_.addEventFunc<"SIGTSTP">);
     }
     case "toFileSIGTERM": {
-      return addAndCheckEvent("SIGTERM", func);
+      return addAndCheckEvent("SIGTERM", func as $_.addEventFunc<"SIGTERM">);
     }
     case "toFileSIGQUIT": {
-      return addAndCheckEvent("SIGQUIT", func);
+      return addAndCheckEvent("SIGQUIT", func as $_.addEventFunc<"SIGQUIT">);
     }
     case "toFileSIGINT": {
-      return addAndCheckEvent("SIGINT", func);
+      return addAndCheckEvent("SIGINT", func as $_.addEventFunc<"SIGINT">);
     }
     case "SIGINT": {
       return addAndCheckEvent("SIGINT", () => {
@@ -856,14 +976,23 @@ function addEvent({ eventType, func }) {
     }
   }
 }
+/** Stdout case scenario */
+function createReadable(
+  Readable: typeof ReadableClass,
+  obj: $_.createReadableBaseObjParam
+): InstanceType<typeof ReadableClass>
+/** file mode case scenario */
+function createReadable(
+  Readable: typeof ReadableClass,
+  obj: $_.createReadableFileModeObjParam
+): InstanceType<typeof ReadableClass>
 /**
  * Creates a Readable stream given the variables needed
  * @param {Readable} Readable         Readable stream function
- * @param {Boolean}  [isStdout=false] if it's for toStdout or not
- * @param {module:typeDefinitions~createReadableObjectParameters} createReadableObjectParameters
+ * @param {object}   createReadableObjectParameters
  * @return {Readable} a Readable
  */
-function createReadable(Readable, isStdout = false, {
+function createReadable(Readable: typeof ReadableClass, {
   sampleCount, index,
   seq, synth,
   getData, isf32le,
@@ -872,33 +1001,37 @@ function createReadable(Readable, isStdout = false, {
   loopFadeDuration = 4, loopFadeInterpolation,
   startFading,
   progressBuffers
-}) {
+}: $_.createReadableObjectParameters): InstanceType<typeof ReadableClass> | never {
   if (typeof startFading !== "number" && startFading !== undefined) {
     throw new TypeError(
       "startFading must be a number, " +
       `but instead received ${startFading}`
     )
   }
+  type seqMididataExists = typeof seq & {
+    midiData: NonNullable<typeof seq.midiData>
+  }
   // Creates the variable without losing "this" context
   const {
     midiData: { midiTicksToSeconds: tmpMTS }
-  } = seq;
+  } = seq as seqMididataExists;
   const midiTicksToSeconds = tmpMTS.bind(seq.midiData);
 
   /**
    * Sets the rendered amount of seconds
    * with loops accounted for when they start
+   * @param {Progress} progress
    * @inner
    * @private
    * @memberof module:main
    */
-  function setRenderedAmount() {
+  function setRenderedAmount(progress: Progress) {
     const {
       loopCount, currentTime: SCurrentTime,
       midiData: {
         loop: { start: loopStart }
       }
-    } = seq;
+    } = seq as seqMididataExists;
 
     // Change in loopCount
     if (lastLoopCount !== loopCount) {
@@ -950,18 +1083,8 @@ function createReadable(Readable, isStdout = false, {
         return gain - CHANGE_IN_VOLUME * percentage;
     }
   }
-  /**
-   * @typedef interleavedFloat32Channels
-   * @type {Array}
-   * @property {Float32Array} left  left channel
-   * @property {Float32Array} right right channel
-   */
-  /**
-   * Combines raw Float32Arrays into 1
-   * @param {interleavedFloat32Channels} channels
-   * @return {Buffer} interleaved float32 buffer
-   */
-  function getInterleavedFloat32Data([left, right]) {
+  /** Combines raw Float32Arrays into 1 */
+  function getInterleavedFloat32Data([left, right]: Float32Array[]): Buffer {
     const length = left.length,
           bufferLength = length * 2 * 4,
           buffer = Buffer.alloc(bufferLength);
@@ -977,9 +1100,9 @@ function createReadable(Readable, isStdout = false, {
   let textRenderingIndex = 0,
       lastBytes = false,
       filledSamples = 0,
-      lastCompletelyRenderedSeconds,
+      lastCompletelyRenderedSeconds: number | 0,
       lastLoopCount = seq.loopCount,
-      smoothEndingAmount;
+      smoothEndingAmount: number;
   const startSmoothEnding = sampleCount - (2.5 * synth.sampleRate),
         BUFFER_SIZE = 128,
         left = new Float32Array(BUFFER_SIZE),
@@ -996,13 +1119,13 @@ function createReadable(Readable, isStdout = false, {
       const bufferSize = Math.min(BUFFER_SIZE, sampleCount - filledSamples);
       if (loopFade) loopFadeBlock: {
         if (synth.systemParameters.gain <= .001 || (
-              seq.midiData.duration.toPrecision(3) === seq.currentTime.toPrecision(3)
+              seq.midiData!.duration.toPrecision(3) === seq.currentTime.toPrecision(3)
               && !seq.loopCount
            )) {
           return this.push(null);
         }
 
-        if (filledSamples < startFading) break loopFadeBlock;
+        if (filledSamples < startFading!) break loopFadeBlock;
         // Start of fade
         synth.setSystemParameter("gain", calculateFade())
       }
@@ -1023,6 +1146,7 @@ function createReadable(Readable, isStdout = false, {
           systemParameters.reverbGain     = 0;
           systemParameters.effectsEnabled = true;
         }
+        // @ts-expect-error sample_rate being undefined is fine
         smoothEndingAmount ??= sample_rate < 15000 ? 1 : 1.78;
         if (reverbGain < smoothEndingAmount) {
           systemParameters.delayGain = (
@@ -1038,14 +1162,14 @@ function createReadable(Readable, isStdout = false, {
         filledSamples += bufferSize;
       }
 
-      if (!isStdout) toFileTextRendering: {
+      if (progress) toFileTextRendering: {
         textRenderingIndex++
         if (!lastBytes) {
           if (textRenderingIndex % 100 !== 0) break toFileTextRendering;
         }
 
         if (doNotRepeat) break toFileTextRendering;
-        setRenderedAmount()
+        setRenderedAmount(progress)
         progress.updateProgress(
           (progress.renderedAmount / progress.amountToRender) * 100,
           "percentageDone"
@@ -1066,9 +1190,17 @@ function createReadable(Readable, isStdout = false, {
       return this.push(data)
     }
   });
-  log(DEBUG_LVL, `Created Readable for ${(isStdout) ? "toStdout" : "toFile"}`)
+  log(DEBUG_LVL, `Created Readable for ${(!progress) ? "toStdout" : "toFile"}`)
   return readStream;
 }
+/** Server mode variant */
+async function toStdout(obj: $_.toStdoutOptionsObject & {
+  res: import("node:http").ServerResponse
+}): Promise<$_.toServerArray | null> | never
+/** Normal mode */
+async function toStdout(
+  obj: $_.toStdoutOptionsObject
+): Promise<$_.toStdoutArray | null> | never
 /**
  * Reads the generated samples from spessasynth_core
  * and spits them out to stdout
@@ -1081,31 +1213,34 @@ function createReadable(Readable, isStdout = false, {
  */
 async function toStdout({
   index, res,
-  options, options: { format = "" }
-}) {
+  options, options: { format = "" },
+  spessasynthLogging
+}: $_.toStdoutOptionsObject): Promise<$_.toStdoutArrayAll | null> | never {
   if (!options.midiFile || !options.soundfontFile) {
     throw new ReferenceError("Missing some required files")
   }
   log(INFO_LVL, "Started toStdout")
 
-  const initSpessaSynthObj = await initSpessaSynth({ index, ...options });
+  const initSpessaSynthObj = await initSpessaSynth({
+    index, ...options, spessasynthLogging
+  });
   if (initSpessaSynthObj === null) return null;
   let {
     seq, synth, sampleCount, startFading
-  } = initSpessaSynthObj;
+  }: $_.initSpessaSynthObj = initSpessaSynthObj;
 
   if (!res && !process.listenerCount("exit")) {
     addEvent({ eventType: "stdoutExit" })
     log(DEBUG_LVL, "Added event exit")
   }
-  const { getData } = audioBuffer ??= await import("./wavFunctions.mjs");
+  const { getData } = audioBuffer ??= await import("./wavFunctions.mts");
   const {
     promises: { finished },
     Readable
   } = stream ??= await import("node:stream");
 
   doneStreaming &&= false;
-  let readStream = createReadable(Readable, true, {
+  let readStream = createReadable(Readable, {
     sampleCount,
     seq, synth,
     getData, isf32le: format === "f32le",
@@ -1116,7 +1251,7 @@ async function toStdout({
     startFading
   });
 
-  let promisesOfPrograms = [];
+  let promisesOfPrograms: $_.promisesOfProgramsType | undefined = [];
   let pipingFunction = await formatManager({
     format, readStream, res,
     ...options,
@@ -1129,14 +1264,14 @@ async function toStdout({
       finished(readStream, { cleanup: true })
         .then(() => {
           doneStreaming = true;
-          synth
+          synth!
             .soundBankManager.soundBankList.splice(0)
-          synth.destroy()
+          synth!.destroy()
           return [
             promisesOfPrograms, pipingFunction,
             sampleCount, readStream,
             seq, synth
-          ] = [];
+          ] = [] as $_.blackHoleTuple;
         }),
       ...promisesOfPrograms // If there are any
     ])
@@ -1165,7 +1300,7 @@ async function toFile({
     fileOutputs: { length: foLength }
   },
   FO_CONSTANTS
-}) {
+}: $_.toFileObject): Promise<$_.toFileArray | null> | never {
   if (!options.midiFile || !options.soundfontFile || !foLength) {
     throw new ReferenceError("Missing some required files")
   }
@@ -1176,10 +1311,21 @@ async function toFile({
     hasf32le &&
     !fileOutputs[WAV_INDEX] && foLength === 2
   );
-  let stdoutHeader, getWavHeader, getData,
-      seq, synth, seqFloat, synthFloat,
-      sampleCount, sampleCountFloat,
-      startFading, midi;
+  type maybe<T = unknown, B = 1> = B extends 1 ? T : T | undefined
+  type tmpVars<T = unknown> = [
+    Uint8Array | undefined,
+    typeof import("./wavFunctions.mts").getWavHeader | undefined,
+    typeof import("./wavFunctions.mts").getData      | undefined,
+    maybe<SpessaSynthSequencer, T>, maybe<SpessaSynthProcessor, T>,
+    maybe<number, T>,               $_.initSpessaSynthObj["startFading"],
+    BasicMIDI | undefined
+  ]
+  let stdoutHeader: tmpVars[0],
+      getWavHeader: tmpVars[1],     getData:          tmpVars[2],
+      seq:          tmpVars<1>[3],  synth:         tmpVars<1>[4],
+      seqFloat:     tmpVars[3],     synthFloat:       tmpVars[4],
+      sampleCount:  tmpVars<1>[5],  sampleCountFloat: tmpVars[5],
+      startFading:  tmpVars[6],     midi:             tmpVars[7];
   const initSpessaSynthObjParam = {
     index, ...options,
     spessasynthLogging, isToFile: true
@@ -1192,7 +1338,7 @@ async function toFile({
     } = initSpessaSynthObj);
     ({
       getWavHeader, getData
-    } = audioBuffer ??= await import("./wavFunctions.mjs"))
+    } = audioBuffer ??= await import("./wavFunctions.mts"))
   }
   if (hasf32le) {
     const initSpessaSynthObj = await initSpessaSynth(initSpessaSynthObjParam);
@@ -1211,23 +1357,23 @@ async function toFile({
   } = stream ??= await import("node:stream");
 
   if (!onlyFloat) {
-    stdoutHeader = getWavHeader({
-      length: sampleCount, numChannels: 2
+    stdoutHeader = getWavHeader!({
+      length: sampleCount!, numChannels: 2
     }, options.sampleRate, {
       title: getFilename(options.midiFile),
-      tracksAmount: midi.tracks.length,
-      timeDivision: midi.timeDivision,
-      tempoChanges: midi.tempoChanges
+      tracksAmount: midi!.tracks.length,
+      timeDivision: midi!.timeDivision,
+      tempoChanges: midi!.tempoChanges
     });
     log(DEBUG_LVL, "Created header file", "-", " ", stdoutHeader)
   }
 
-  let readStream = (
+  let readStream: false | $_.readStreamType = (
     !onlyFloat
-    && createReadable(Readable, false, {
-      sampleCount,
-      seq, synth,
-      getData,
+    && createReadable(Readable, {
+      sampleCount: sampleCount!,
+      seq: seq!, synth: synth!,
+      getData: getData!,
       index, progressBuffers,
       hardStop: options.hardStop,
       loopFade: options.loopFade,
@@ -1236,12 +1382,12 @@ async function toFile({
       startFading
     })
   );
-  let rawReadStream = (
+  let rawReadStream: false | $_.readStreamType = (
     hasf32le
-    && createReadable(Readable, false, {
-      sampleCount: sampleCountFloat,
-      seq: seqFloat, synth: synthFloat,
-      getData, isf32le: hasf32le,
+    && createReadable(Readable, {
+      sampleCount: sampleCountFloat!,
+      seq: seqFloat!, synth: synthFloat!,
+      getData: getData!, isf32le: hasf32le,
       index, progressBuffers,
       doNotRepeat: readStream && true,
       hardStop: options.hardStop,
@@ -1251,24 +1397,26 @@ async function toFile({
       startFading
     })
   );
-  let promisesOfPrograms = [],
-      pipingFunctions = [];
-  const addFunction = async outFile => {
-    const isf32le = outFile?.endsWith(".f32le");
-    pipingFunctions.push(
+  let promisesOfPrograms: $_.promisesOfProgramsType | undefined = [],
+      pipingFunctions: ($_.pipingFunctions.fileMode | undefined)[] | undefined = [];
+  const addFunction = async (outFile?: string | FO_CONSTANTS): Promise<void> => {
+    const isf32le = (outFile as string | undefined)?.endsWith(".f32le");
+    pipingFunctions!.push(
       await formatManager({
-        readStream:    isf32le || readStream,
-        rawReadStream: isf32le ? rawReadStream : undefined,
+        readStream:    isf32le ? undefined     : readStream as $_.readStreamType,
+        rawReadStream: isf32le ? rawReadStream as $_.readStreamType :  undefined,
         ...options,
         createNewFileNameAnyway,
         stdoutHeader,
-        promisesOfPrograms,
+        promisesOfPrograms: promisesOfPrograms!,
         FO_CONSTANTS: !outFile ? FO_CONSTANTS : undefined,
-        outFile: outFile ?? (
+        outFile: outFile as string | undefined ?? (
           outFile = {...FO_CONSTANTS},
+          // @ts-expect-error
           delete outFile.WAV_INDEX,
+          // @ts-expect-error
           delete outFile.RAW_INDEX,
-          Object.values(outFile)
+          Object.values(outFile) as number[]
         )
       })
     )
@@ -1308,7 +1456,7 @@ async function toFile({
             seq, synth,
             seqFloat, synthFloat,
             pipingFunctions, promisesOfPrograms
-          ] = [];
+          ] = [] as $_.blackHoleTuple;
         }),
       ...promisesOfPrograms // if there are any
     ])
@@ -1318,46 +1466,77 @@ async function toFile({
  * A class that rappresents the toFile progress
  */
 class Progress {
-  #renderedAmount;
-  #amountToRender;
-  #percentageDone;
-  #date;
-  #index;
-  #removeAmount;
-  #removeAmountTotal;
-  #toSecondsN  = PlainTime ? 1    : 1000;
-  #hourN       = PlainTime ? 3600 : 3600000;
-  #hourLessYes = PlainTime ? 3 : 14;
-  #hourLessNo  = PlainTime ? 0 : 11;
+  /** Total count of songs available */
+  public amountOfSongs: ConstructorParameters<typeof Progress>[0];
+
+  /** Rendered amount of seconds as float */
+  #renderedAmount: $_renderedAmount;
+
+  /** Total amount of seconds to render */
+  #amountToRender: $_amountToRender;
 
   /**
-   * Creates a partial or complete Progress class
-   * @param {Number}            amountOfSongs
-   * @param {Number}            [index]
-   * @param {Object}            sharedBuffers
-   * @param {SharedArrayBuffer} sharedBuffers.amountToRender
-   * @param {SharedArrayBuffer} sharedBuffers.renderedAmount
-   * @param {SharedArrayBuffer} sharedBuffers.percentageDone
-   */
+    Basically {@link $_.progressBuffersIntfc.renderedAmount} but
+    as a float percentage
+  */
+  #percentageDone: $_percentageDone;
+
+  /**
+    A normal Date class that
+    could be used inside {@link Progress.updateProgress}
+  */
+  #date: Date | undefined;
+
+  /** song's index */
+  #index: ConstructorParameters<typeof Progress>[1];
+
+  /**
+    Start amount of characters to remove from the time format,
+    used inside {@link Progress.updateProgress}
+  */
+  #removeAmount: $_removeAmount;
+
+  /** Seconds: in seconds or milliseconds? */
+  readonly #toSecondsN:  $_toSecondsN  = PlainTime ? 1 : 1000;
+
+  /** Hours: in seconds or milliseconds? */
+  readonly #hourN:       $_hourN       = PlainTime ? 3600 : 3600000;
+
+  /** Amount to remove without hours */
+  readonly #hourLessYes: $_hourLessYes = PlainTime ? 3 : 14;
+
+  /** Amount to remove with hours included */
+  readonly #hourLessNo:  $_hourLessNo  = PlainTime ? 0 : 11;
+
+  /** Creates a partial or complete Progress class */
   constructor(
-    amountOfSongs, index,
-    {amountToRender, renderedAmount, percentageDone}
+    amountOfSongs: number | undefined, index: number | undefined,
+    {amountToRender, renderedAmount, percentageDone}: $_.progressBuffersIntfc
   ) {
+    if (amountOfSongs !== undefined && index !== undefined) {
+      throw new Error("amountOfSongs and index shouldn't be defined together")
+    } else if (amountOfSongs === undefined && index === undefined) {
+      throw new ReferenceError("Neither amountOfSongs or index were defined")
+    }
+    if (!Number.isInteger(index) && index !== undefined) {
+      throw new TypeError("index must be an integer or undefined")
+    }
+    if (!Number.isInteger(amountOfSongs) && amountOfSongs !== undefined) {
+      throw new TypeError("amountToRender must be an integer or undefined")
+    }
+    this.#index = index;
     this.amountOfSongs = amountOfSongs;
-    if (typeof index === "number") this.#index = index;
 
     this.#amountToRender = new Float32Array(amountToRender);
     this.#renderedAmount = new Float32Array(renderedAmount);
     this.#percentageDone = new Float32Array(percentageDone);
     if (!PlainTime) this.#date = new Date(0);
   }
-  /**
-   * Do the sum of all numbers in the array
-   * @param {Float32Array} array list of numbers
-   * @return {(undefined|Number)} - the sum
-   */
-  #sum(array) {
-    if (this.#index !== undefined) return;
+  /** Do the sum of all numbers in the array */
+  #sum(array: Float32Array): number | never {
+    if (!this.amountOfSongs) {
+      throw new TypeError("amountOfSongs is needed to do the sum of all")
+    }
     let sumOfAll = 0;
     for (let i = 0; i <= this.amountOfSongs; ++i) {
       const number = array[i];
@@ -1368,10 +1547,11 @@ class Progress {
   /**
    * Gives the percentage done only
    * if it has the necessary informations
-   * @type {(undefined|String)}
    */
-  get percentageText() {
-    if (this.#index !== undefined) return;
+  get percentageText(): string | never {
+    if (this.#index !== undefined) {
+      throw new TypeError("percentageText must only be used in the main thread")
+    }
     return yellow + (
       this.#sum(this.#percentageDone).toFixed(2)
     ) + normal + "%";
@@ -1379,10 +1559,11 @@ class Progress {
   /**
    * Gives the amount of minutes rendered
    * alongside the total to do only if it has the necessary informations
-   * @type {(undefined|String)}
    */
-  get minutesRenderedText() {
-    if (this.#index !== undefined) return;
+  get minutesRenderedText(): string | never {
+    if (this.#index !== undefined) {
+      throw new TypeError("minutesRenderedText must only be used in the main thread")
+    }
 
     this.#removeAmount ??= (
       (this.#amountToRender[0] * this.#toSecondsN) < this.#hourN
@@ -1391,18 +1572,18 @@ class Progress {
     );
     const renderedAmountNumber = (
       Math.floor(
-        this.#sum(this.#renderedAmount) * 100
+        this.#sum(this.#renderedAmount)! * 100
       ) / 100 * this.#toSecondsN
     );
     if (PlainTime) return (
       magenta
         // Gets the ISO time format
-        + PlainTime.add(fromDuration(`PT${renderedAmountNumber}S`))
+        + PlainTime.add(fromDuration!(`PT${renderedAmountNumber}S`))
             .toString().substring(this.#removeAmount)
       + `${normal} / ${brightMagenta}`
 
         + PlainTime.add(
-            fromDuration(`PT${this.#amountToRender[0].toFixed(3)}S`)
+            fromDuration!(`PT${this.#amountToRender[0].toFixed(3)}S`)
           )
             .toString().substring(this.#removeAmount)
       + `${normal} | `
@@ -1411,11 +1592,11 @@ class Progress {
     return (
       magenta
         // Gets the full ISO format and keeps the time part
-        + (this.#date.setTime(renderedAmountNumber), this.#date)
+        + (this.#date!.setTime(renderedAmountNumber), this.#date)!
             .toISOString().substring(this.#removeAmount, 23)
       + `${normal} / ${brightMagenta}`
 
-        + (this.#date.setTime(this.#amountToRender[0] * 1000), this.#date)
+        + (this.#date!.setTime(this.#amountToRender[0] * 1000), this.#date)!
             .toISOString().substring(this.#removeAmount, 23)
       + `${normal} | `
     );
@@ -1427,9 +1608,9 @@ class Progress {
    * @param {String} typeOfArray type of array to update
    * @throws {TypeError} - if trying to update with a full shared array
    */
-  updateProgress(newNumber, typeOfArray = "renderedAmount") {
+  updateProgress(newNumber: number, typeOfArray = "renderedAmount"): void | never {
     if (this.#index === undefined) {
-      throw new TypeError("Can't update with full shared array")
+      throw new TypeError("song's index is required to update the progress")
     }
 
     switch (typeOfArray) {
@@ -1441,41 +1622,30 @@ class Progress {
         break;
     }
   }
-  /**
-   * Adds to amountToRender
-   * @param {Number} newNumber new value to replace with
-   */
-  addToAmountToRender(newNumber) {
+  /** Adds to amountToRender */
+  addToAmountToRender(newNumber: number): void {
     this.#amountToRender[0] += newNumber;
   }
-  /**
-   * Gives the amount of minutes to render
-   * @type {Number}
-   */
-  get amountToRender() {
+  /** Gives the amount of minutes to render */
+  get amountToRender(): number | 0 {
     return this.#amountToRender[0];
   }
-  /**
-   * Gives the amount of minutes rendered
-   * @type {Number}
-   */
-  get renderedAmount() {
-    if (this.#index === undefined) return;
+  /** Gives the amount of minutes rendered of a song */
+  get renderedAmount(): number | never {
+    if (this.#index === undefined) {
+      throw new TypeError("song's index is required to get the rendered amount")
+    }
     return this.#renderedAmount[this.#index];
   }
 }
 /**
  * Reads the generated samples from spessasynth_core
  * and plays them using mpv
- * @param {Options} Options Options class
- * @param {Object<Boolean>} spessasynthLogging if spessasynth's logging system should be enabled
- * @param {ChildProcess?}   loadingAnimation   animation that plays while doing work
- * @param {Boolean}         isVerboseLevelSet  if logging is enabled
  */
 async function startPlayer(
-  Options, spessasynthLogging,
-  loadingAnimation, isVerboseLevelSet
-) {
+  Options: $_OptionsClassValue, spessasynthLogging: $_.spessasynthLoggingIntfc,
+  loadingAnimation?: loadingAnimationProcType, isVerboseLevelSet?: boolean
+): Promise<never> {
   const {
     sampleRate, format,
     songIndex, daemon: daemonMode
@@ -1485,21 +1655,22 @@ async function startPlayer(
     format === "f32le" || format === "s16le"
   );
   const getWavHeader = (
-    !isPCM && (await import("./wavFunctions.mjs")).getWavHeader
+    !isPCM && (await import("./wavFunctions.mts")).getWavHeader
   );
   const { spawn }        = child_process ??= await import("node:child_process"),
         { createServer } = await import("node:http");
 
-  let relistenFunction, closing, mpv,
+  let relistenFunction: () => void,
+      closing: boolean, mpv: ChildProcess,
       port = 3000, failedAttempts = 0;
   const server = createServer(),
         listOfURLs = [],
-        promisesOfPrograms = [];
+        promisesOfPrograms: $_.promisesOfProgramsType = [];
 
   process.on("SIGUSR1", () => {
     closing = true; mpv?.kill()
 
-    server.close(() => {
+    server.close((): void | never => {
       if (process.platform === "win32") {
         return spawn(
           process.argv0, process.argv.slice(1),
@@ -1508,12 +1679,13 @@ async function startPlayer(
           .on("spawn", process.exit)
           .unref();
       }
-      process.execve(
+      process.execve?.(
         process.argv[0], process.argv
       )
+      throw new Error("execve doesn't exists")
     })
   })
-  server.on("error", ({code, errno, message}) => {
+  server.on("error", ({code, errno, message}: NodeJS.ErrnoException) => {
     if (code !== "EADDRINUSE") {
       console.error(formatStrings.errorText, message)
       process.exit(errno)
@@ -1534,12 +1706,13 @@ async function startPlayer(
       }, 200
     )
   })
-  server.on("request", async (req, res) => {
-    const fullUrl = new URL(req.url, `http://localhost:${port}`);
+  server.on("request", async (req, res): Promise<void | never> => {
+    const fullUrl = new URL(req.url as string, `http://localhost:${port}`);
     const index = fullUrl.searchParams.get("index");
 
     if (fullUrl.pathname !== "/song" && index === null) {
-      return res.end();
+      res.end()
+      return
     }
     promisesOfPrograms.length &&= 0;
     const realIndex = Number(index),
@@ -1552,11 +1725,12 @@ async function startPlayer(
     if (arrayValue === null) {
       res.statusCode = 204;
       res.flushHeaders()
-      return res.end();
+      res.end()
+      return
     }
     const [length, midi] = arrayValue;
 
-    let [rangeStart, rangeEnd] = (
+    let [rangeStart, rangeEnd]: string[] | number[] | "" = (
       // Skip "bytes=" and get the numbers
       // if it's possible to do so
       req.headers.range
@@ -1568,7 +1742,7 @@ async function startPlayer(
     const specificRange = (
       !Number.isNaN(rangeEnd) || rangeStart > 0
     );
-    let destination, header;
+    let destination, header: Uint8Array | undefined;
     destination = await prepareDestination({
       ...options, isPCM, res, mpv, length, midi,
       getWavHeader, promisesOfPrograms, specificRange
@@ -1579,27 +1753,29 @@ async function startPlayer(
 
     const toStdoutValue = await toStdout({
       index: realIndex,
-      options, res
+      options, res, spessasynthLogging
     });
     if (toStdoutValue === null) return;
     const [ func, readStreamPromise ] = toStdoutValue;
 
+    type cpwns = ChildProcessWithoutNullStreams
     let stream = (
-      destination?.stdin
-        ? func?.(destination?.stdin, true)
-        : func?.(destination, true, specificRange)
+      (destination as cpwns)?.stdin
+        ? func?.((destination as cpwns)?.stdin, true)
+        : func?.(destination as typeof res, true, specificRange)
     );
     if (!specificRange) {
       await readStreamPromise
       await Promise.all(promisesOfPrograms)
 
-      return res.end();
+      res.end()
+      return
     }
 
     // Managing Range request
     let bytesWritten = 0, bytesDone = 0;
     const amountOfBytesToWrite = rangeEnd - rangeStart;
-    stream = stream ?? destination?.stdout;
+    stream = stream ?? (destination as cpwns)?.stdout;
 
     // Maybe manage the header
     // if it exists
@@ -1610,12 +1786,12 @@ async function startPlayer(
       const actualHeader = header.subarray(rangeStart, rangeEnd);
       bytesWritten += actualHeader.length;
       res.write(actualHeader)
-      if (bytesWritten >= amountOfBytesToWrite) return res.end();
+      if (bytesWritten >= amountOfBytesToWrite) { res.end(); return }
     }
 
-    let beyondRangeStart, startBytes;
+    let beyondRangeStart: boolean, startBytes: number;
     // If it goes beyond the header
-    stream.on("data", data => {
+    stream.on("data", (data: Uint8Array) => {
       // Skip until rangeStart is reached or it's equal
       if (!beyondRangeStart &&
           (bytesDone += data.length) < rangeStart) return;
@@ -1708,18 +1884,18 @@ async function startPlayer(
         case 0:
         case 4:
         case code === null && signal === "SIGINT" && code:
-          resolve(code, signal)
+          resolve(code)
           break;
 
         case 2:
         default:
-          reject(code, signal)
+          reject([code, signal])
       }
     })
   })
     // Required because otherwise it can't exit
-    .then(exitCode => !closing && process.exit(exitCode))
-    .catch(async (code, signal) => {
+    .then(exitCode => !closing && process.exit(exitCode as number | null))
+    .catch(async ([code, signal]) => {
       const errno = (code === null)
         ? (await import("node:util")).convertProcessSignalToExitCode(signal)
         : code;
@@ -1729,40 +1905,52 @@ async function startPlayer(
       )
       process.exit(errno)
     })
+  console.error(formatStrings.errorText, "How did you get here?")
+  process.exit(1)
 }
+/** Server mode */
+async function prepareDestination(
+  obj: $_.prepDestServerObjParam, isStdout: false
+): Promise<$_.prepareDestinationReturnValue.server>
+/** Stdout mode */
+async function prepareDestination(
+  obj: $_.prepDestStdoutObjParam, isStdout: true
+): Promise<$_.prepareDestinationReturnValue.stdout>
 /**
  * Prepares the destination for stdout and player modes,
  * while also maybe managing needed child processes
  * @param {Object}         obj
  * @param {Boolean}        obj.isVerboseLevelSet           if logging is explicitly enabled
- * @param {Boolean}        obj.isPCM                       if it's a lossless format without a header
- * @param {ServerResponse} [obj.res]                       server response object
  * @param {ChildProcess}   [obj.mpv]                       child process of mpv
  * @param {BasicMIDI}      obj.midi                        midi file used in the header
  * @param {ChildProcess}   obj.loadingAnimation            script that prints the loading animation
- * @param {Function}       obj.loadingAnimationCleanupFunc cleanup function for the loading animation
  * @param {Number}         obj.length                      length of the song in samples
  * @param {Number[]}       obj.lengthOfFiles               same as before but multiples ones
- * @param {Function}       obj.getWavHeader                function that creates the wav header
  * @param {Promise[]}      obj.promisesOfPrograms          list of promises for programs when they exit
  * @param {Boolean}        obj.specificRange               if it's a range http header to handle
- * @param {module:typeDefinitions~toStdoutOptionsObject} obj.toStdoutOptionsObject
  * @param {Boolean}        isStdout                        if it's stdout mode or player/daemon mode
  * @return {Readable} the destination, where all the data must go
  * @throws {UnwantedNonZeroError} if ffmpeg exits with a non-zero status code
  */
-async function prepareDestination({
-  isVerboseLevelSet, isPCM, res, mpv, midi,
-  loadingAnimation, loadingAnimationCleanupFunc,
-  dryRun, length, lengthOfFiles,
-  getWavHeader, midiFile,
-  sampleRate, format,
-  promisesOfPrograms,
-  effects, specificRange
-}, isStdout) {
-  let effectsProcess, fatalErrors,
-      converterProcess, dryRunStream;
+async function prepareDestination(
+  {
+    isVerboseLevelSet, isPCM, res, mpv, midi,
+    loadingAnimation, loadingAnimationCleanupFunc,
+    dryRun, length, lengthOfFiles,
+    getWavHeader, midiFile,
+    sampleRate, format,
+    promisesOfPrograms,
+    effects, specificRange
+  }: $_.prepareDestinationObjParam, isStdout: boolean
+): Promise<$_.prepareDestinationReturnValue.all> | never {
+  let effectsProcess:   ChildProcessWithoutNullStreams | undefined,
+      converterProcess: ChildProcessWithoutNullStreams | undefined,
+      fatalErrors:      string[],
+      dryRunStream:     ReturnType<typeof fs.createWriteStream> | undefined;
   if (isStdout) {
+    if (effects) {
+      throw new TypeError("effects property was passed in stdout mode")
+    }
     dryRunStream = (
       dryRun &&
       fs.createWriteStream(dryRun,
@@ -1771,7 +1959,8 @@ async function prepareDestination({
     );
   }
 
-  let stdoutHeader, transferEncodingHandler;
+  let stdoutHeader:            Uint8Array | undefined,
+      transferEncodingHandler: ((data: Buffer) => void) | undefined;
   const needsConvertion = (
     format === "mp3" || format === "opus"
     || format === "flac"
@@ -1781,7 +1970,7 @@ async function prepareDestination({
   if (!isPCM) {
     const sumOfLengths = (
       isStdout
-        ? (index, previous) => index + previous
+        ? (index: number, previous: number) => index + previous
         : undefined
     );
     const wavMetadata = Object.create(null,
@@ -1791,17 +1980,18 @@ async function prepareDestination({
     if (midiFile) {
       delete wavMetadata._;
       wavMetadata.title = getFilename(midiFile);
-      wavMetadata.tracksAmount = midi.tracks.length;
-      wavMetadata.tempoChanges = midi.tempoChanges;
-      wavMetadata.timeDivision = midi.timeDivision;
+      wavMetadata.tracksAmount = midi!.tracks.length;
+      wavMetadata.tempoChanges = midi!.tempoChanges;
+      wavMetadata.timeDivision = midi!.timeDivision;
     }
 
-    stdoutHeader = getWavHeader(
+    type realGetWavHeader = Exclude<typeof getWavHeader, false>
+    stdoutHeader = (getWavHeader as realGetWavHeader)(
       {
         length: (
           isStdout
-            ? lengthOfFiles.reduce(sumOfLengths, 0)
-            : length
+            ? lengthOfFiles!.reduce(sumOfLengths!, 0)
+            : length!
         ),
         numChannels: 2
       }, sampleRate ?? 48000, wavMetadata
@@ -1812,8 +2002,8 @@ async function prepareDestination({
     // Necessary because otherwise the runtime
     // doesn't write the length in hex before the data
     transferEncodingHandler = data => {
-      if (res.writableEnded) return;
-      res.write(data)
+      if (res!.writableEnded) return;
+      res!.write(data)
     }
   }
 
@@ -1828,7 +2018,7 @@ async function prepareDestination({
           "pipe"
         ], windowsHide: true
       }
-    );
+    ) as ChildProcessWithoutNullStreams;
     log(DEBUG_LVL,
       "Spawned ffmpeg with", "-",
       "  " + (converterProcess.spawnargs.splice(0, 1), converterProcess.spawnargs)
@@ -1836,14 +2026,14 @@ async function prepareDestination({
     )
     // server only callback
     if (!isStdout && !specificRange) {
-      converterProcess.stdout.on("data", transferEncodingHandler)
+      converterProcess.stdout.on("data", transferEncodingHandler!)
     }
     converterProcess.stderr.on("data", data => {
       (fatalErrors ??= []).push(data.toString())
     })
     promisesOfPrograms.push(
-      new Promise(resolve => {
-        converterProcess.once("exit", exitCode => {
+      new Promise<void>((resolve) => {
+        converterProcess!.once("exit", (exitCode: number): void | never => {
           if (!exitCode) {
             log(DEBUG_LVL, "Ffmpeg exited")
             return resolve();
@@ -1855,39 +2045,44 @@ async function prepareDestination({
   }
   // Cleans up "Starting..." message if needed
   if (isStdout && !isVerboseLevelSet) {
-    process.removeListener("exit", loadingAnimationCleanupFunc)
+    process.removeListener("exit", loadingAnimationCleanupFunc!)
     loadingAnimation?.kill()
     process.stderr.write("\x1b[K")
   }
   // If it needs effects
-  if (effects && !isStdout) {
+  if (effects) {
     [effectsProcess] = await applyExternalEffects({
       program: "sox",
       stdoutHeader,
       stdout: converterProcess?.stdin ?? dryRunStream ?? "pipe",
       rawMode: (
         isPCM
-          ? format !== "pcm" && format.substring(0, 3) || "s16"
+          ? format !== "pcm" && format?.substring(0, 3) as "s16" || "s16"
           : false
       ), promisesOfPrograms, effects,
-      addErrorEventToDest: dest => dest.on(
-        "error", () => mpv?.kill()
+      addErrorEventToDest: (
+        (dest: ChildProcessWithoutNullStreams["stdin"]) => (
+          dest.on("error", () => mpv?.kill())
+        )
       )
     });
     // server only callback
     if (!converterProcess && !specificRange) {
-      effectsProcess.stdout.on("data", transferEncodingHandler)
+      effectsProcess.stdout.on("data", transferEncodingHandler!)
     }
     log(INFO_LVL, "Done setting up SoX")
   } else if (needsConvertion) {
     // Or just a conversion/normal processing
-    converterProcess.stdin.write(stdoutHeader)
+    converterProcess!.stdin.write(stdoutHeader)
   }
   if (!isPCM) log(DEBUG_LVL,
-    "Created header file", "-", " ", stdoutHeader
+    "Created header file", "-", " ", stdoutHeader!
   )
 
-  let destination;
+  let destination: (
+    | $_.prepareDestinationReturnValue.all
+    | $_.whereToConnectType | undefined
+  );
   if (specificRange) destination = (
     // Sox or Ffmpeg
     converterProcess ?? effectsProcess
@@ -1896,23 +2091,22 @@ async function prepareDestination({
     effectsProcess?.stdin      // Sox or
     ?? converterProcess?.stdin // Ffmpeg or
   );
-  if (isStdout) stdoutBlock: {
-    if (effects) break stdoutBlock;
+  if (isStdout) {
     destination ??= (
       // dryRun/stdout
-      !isPCM && (dryRunStream ?? process.stdout).write(stdoutHeader),
+      !isPCM && (dryRunStream ?? process.stdout).write(stdoutHeader!),
       dryRunStream ?? process.stdout
     );
   } else {
     // ServerResponse
     destination ??= !specificRange ? (
-      !isPCM && res.write(stdoutHeader), res
-    ) : [res, stdoutHeader];
+      !isPCM && res!.write(stdoutHeader), res
+    ) : [res!, stdoutHeader];
   }
   return (
     isStdout
-      ? [dryRunStream, stdoutHeader, converterProcess, destination]
-      : destination
+      ? [dryRunStream, stdoutHeader, converterProcess, destination as $_.whereToConnectType]
+      : destination as $_.prepareDestinationReturnValue.server
   );
 }
 

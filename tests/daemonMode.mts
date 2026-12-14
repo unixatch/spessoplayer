@@ -1,0 +1,1 @@
+./stdoutMode.mts
