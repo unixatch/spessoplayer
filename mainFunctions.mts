@@ -971,7 +971,9 @@ function addEvent({ eventType, func }: $_.addEventParamIntfc): boolean | void {
 
         // Necessary for programs like mpv
         // (e.g. input controls don't work without this)
-        fs.close(0); fs.close(1); fs.close(2)
+        fs.close(process.stdin.fd)
+        fs.close(process.stdout.fd)
+        fs.close(process.stderr.fd)
       });
     }
   }
