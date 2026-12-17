@@ -204,11 +204,7 @@ const actUpOnPassedArgs = async (
   const newArguments = args?.slice(2) ?? newArgs,
         newArgumentsSet: Set<string> = new Set(newArguments);
 
-  if (newArguments.length === 0) {
-    await help()
-    process.exit()
-  }
-  if (testFunctions.help(newArgumentsSet)) {
+  if (newArguments.length === 0 || testFunctions.help(newArgumentsSet)) {
     await help()
     process.exit()
   }
@@ -1945,12 +1941,15 @@ const help = async (
   `;
 
   const { env: { PAGER } } = process;
-  if (!PAGER) {
+
+  // Stdout/stderr, one or both aren't a tty or
+  // PAGER environment variable isn't set
+  if (!process.stdout.isTTY || !process.stderr.isTTY || !PAGER) {
     if (errorText) console.error(errorText)
     return console.log(helpText);
   }
 
-  // Cleans up potential loading text
+  // Maybe cleans up still existing loading text
   process.stderr.write("\x1b[K")
   const { spawnSync } = await import("node:child_process");
   const PAGERArguments = PAGER.trim().split(/ +/),
