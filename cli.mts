@@ -1304,7 +1304,7 @@ const setFormat = (arg: string): void | never => {
  * @param {String} arg - the comma-separeted string to parse
  */
 const setEffects = (arg: string, lastIndex?: string): void | never => {
-  const regexListOfEffects = (
+  const regexListOfEffects = new RegExp(
     "allpass|band|bandpass|bandreject|bass|bend|biquad" +
     "|chorus|channels|compand|contrast|dcshift|deemph|delay" +
     "|dither|divide|downsample|earwax|echo|echos|equalizer" +
@@ -1315,58 +1315,68 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
     "|speed|splice|stat|stats|stretch|swap|synth|tempo" +
     "|treble|tremolo|trim|upsample|vad|vol"
   );
-  const regexGroupListGetter = /([a-z]+) ?([-a-z\d ]+)?/gm;
-  const regexTests = {
-    // Is it a list structured like
-    //   <effect1>[values1],<effect2>[values2]?
-    normalList: new RegExp(`${regexGroupListGetter.source},${regexGroupListGetter.source}`).test(arg),
-    // Is it a single effect like
-    //   <effect>[values]?
-    isIncorrect: new RegExp(`^${regexGroupListGetter.source}[^,](?:${regexListOfEffects}).*$`).test(arg)
+  const listMarkerExists = arg.includes(";");
+  /** A list look-alike but doesn't have a valid effect name */
+  const notAValidList = new RegExp(
+    `;(?! *(?:${regexListOfEffects.source}))`, "gm"
+  ).test(arg);
+
+  // Is an invalid list structured like
+  //   <effect1> [values1];[ ]<invalid_effect_name>
+  if (notAValidList) {
+    console.error(
+      formatStrings.failedCliParamWithArg,
+      "[effects]:", `"${maybeTruncate(arg)}"`,
+      "is not a valid effects list"
+    )
+    process.exit(1)
   }
-  type SoxEffectNames  = import("./types/mainFunctions.mts").SoxEffectNames
+  // Does it even have a valid effect name?
+  if (!regexListOfEffects.test(arg)) {
+    console.error(
+      formatStrings.failedCliParamWithArg,
+      "[effects]:", `"${maybeTruncate(arg)}"`,
+      "doesn't contain a valid effect name"
+    )
+    process.exit(1)
+  }
+
   type effectsListType = import("./types/mainFunctions.mts").effectsListType
+  // Parsing of the string
+  const list: effectsListType = [],
+        trimmedArg = arg.trim().replaceAll(/ *( )(.)/g, "$1$2"),
+        splitRegex = / |,/g;
+  const regexNameValues = new RegExp(
+    `(${regexListOfEffects.source}) *([a-z0-9, +-/%]+)?${
+        listMarkerExists ? ";?" : ""
+    }`, "g"
+  );
+  let i = 0;
 
-  if (regexTests.normalList || !regexTests.isIncorrect) {
-    const list: effectsListType = [
-      ...arg
-        .matchAll(regexGroupListGetter)
-        .map(element => {
-          if (!element[1]) {
-            throw new TypeError(`${element[1]} is missing/empty`)
-          }
-          return {
-            effect: element[1] as SoxEffectNames,
-            values: element[2]?.split(
-              (element[2].includes(",")) ? "," : " "
-            )
-          }
-        })
-    ];
-
-    if (
-      !list.every(i => new RegExp(regexListOfEffects).test(i.effect))
-    ) {
+  for (const [_, name, values] of trimmedArg.matchAll(regexNameValues)) {
+    // Contains an effect name as value
+    if (regexListOfEffects.test(values)) {
       console.error(
         formatStrings.failedCliParamWithArg,
-        "[effects]: One effect inside", `"${maybeTruncate(arg)}"`,
-        "doesn't exist in SoX"
+        "[effects]: Cannot use",
+        `"${maybeTruncate(values.match(regexListOfEffects)![0])}"`,
+        `\b, an effect name, inside ${
+          underline+bold + name + endUnderline+endBold
+        }'s values`
       )
       process.exit(1)
     }
-
-    Options.effects(Number(lastIndex), list)
-    log(INFO_LVL,
-      "Set list of SoX effects as", JSON.stringify(list),
-      `at index ${lastIndex}`
-    )
-    return;
+    list[i++] = {
+      effect: name as import("./types/mainFunctions.mts").SoxEffectNames,
+      values: values?.split(splitRegex)
+    };
   }
-  console.error(
-    formatStrings.failedCliParamWithArg,
-    "[effects]:", `"${maybeTruncate(arg)}"`, "is a malformed string"
+
+  Options.effects(Number(lastIndex), list)
+  log(INFO_LVL,
+    "Set list of SoX effects as", JSON.stringify(list, undefined, 2),
+    `at index ${lastIndex}`
   )
-  process.exit(1)
 }
 /**
  * Sets a volume parameter
@@ -1711,7 +1721,7 @@ const help = async (
       ["-e"+optional(":n")+" "+grayBoldText("effects_list"),
        "/e"+optional(":n")+" "+grayBoldText("effects_list")]
     )}:
-      ${multiLine('Adds any effects that SoX provides (e.g "reverb,fade 1")')}
+      ${multiLine('Adds any effects that SoX provides (e.g "reverb; fade 1")')}
 
     ${param(
       ["--no-smooth-end"+optional(":n"),
