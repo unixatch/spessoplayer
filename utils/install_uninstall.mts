@@ -138,11 +138,8 @@ function tryToInstall(
   }
   console.warn(
     formatStrings.warningText,
-    "Couldn't find any package manager in the list"
-  )
-  console.warn(
-    formatStrings.warningText,
-    "install it either manually or with a package manager you use"
+    `Couldn't find any package manager in the list
+   \rinstall it either manually or with a package manager you use`
   )
 }
 /** Tries to check and uninstall the program via a package manager */
@@ -222,11 +219,8 @@ function tryToUninstall(
   }
   console.warn(
     formatStrings.warningText,
-    "Couldn't find any package manager in the list"
-  )
-  console.warn(
-    formatStrings.warningText,
-    "uninstall it either manually or with a package manager you use"
+    `Couldn't find any package manager in the list
+   \runinstall it either manually or with a package manager you use`
   )
 }
 /**
