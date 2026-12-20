@@ -163,7 +163,10 @@ export type SoxEffectNames = (
   | "treble"   | "tremolo"  | "trim"      | "upsample"
   | "vad"      | "vol"
 )
-/** List of structured effects (name + optional values) */
+/**
+  List of structured effects (name + optional values)
+  NOTE: SoX expects multiple arguments as values
+*/
 export type effectsListType = Array<{effect: SoxEffectNames, values?: string[]}>
 
 /** {@link effectsListType} but with 1 level below of nesting */

@@ -1383,6 +1383,7 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
     }
     list[listIndex++] = {
       effect: name as import("./types/mainFunctions.mts").SoxEffectNames,
+      // NOTE: SoX expects multiple arguments as values
       values: values?.split(" ")
     };
   }
