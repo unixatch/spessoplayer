@@ -1315,50 +1315,65 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
     "|speed|splice|stat|stats|stretch|swap|synth|tempo" +
     "|treble|tremolo|trim|upsample|vad|vol"
   );
-  const listMarkerExists = arg.includes(";");
-  /** A list look-alike but doesn't have a valid effect name */
-  const notAValidList = new RegExp(
-    `;(?! *(?:${regexListOfEffects.source}))`, "gm"
-  ).test(arg);
-
-  // Is an invalid list structured like
-  //   <effect1> [values1];[ ]<invalid_effect_name>
-  if (notAValidList) {
-    console.error(
-      formatStrings.failedCliParamWithArg,
-      "[effects]:", `"${maybeTruncate(arg)}"`,
-      "is not a valid effects list"
-    )
-    process.exit(1)
-  }
   // Does it even have a valid effect name?
   if (!regexListOfEffects.test(arg)) {
     console.error(
       formatStrings.failedCliParamWithArg,
-      "[effects]:", `"${maybeTruncate(arg)}"`,
+      `[effects|${lastIndex ?? "0"}]:`, `"${maybeTruncate(arg)}"`,
       "doesn't contain a valid effect name"
     )
     process.exit(1)
   }
+  const listMarkerExists = arg.includes(";");
 
-  type effectsListType = import("./types/mainFunctions.mts").effectsListType
   // Parsing of the string
+  type effectsListType = import("./types/mainFunctions.mts").effectsListType
   const list: effectsListType = [],
-        trimmedArg = arg.trim().replaceAll(/ *( )(.)/g, "$1$2"),
-        splitRegex = / |,/g;
-  const regexNameValues = new RegExp(
-    `(${regexListOfEffects.source}) *([a-z0-9, +-/%]+)?${
-        listMarkerExists ? ";?" : ""
-    }`, "g"
-  );
-  let i = 0;
+        trimmedArg = arg.trim().replace(/ * (.)/g, " $1"),
+        length = trimmedArg.length;
 
-  for (const [_, name, values] of trimmedArg.matchAll(regexNameValues)) {
+  // Parser
+  let listIndex = 0;
+  for (let i = 0; i < length; ++i) {
+    const firstSpace = trimmedArg.indexOf(" ", i);
+
+    let firstSemiColon: number | undefined,
+        values: string,
+        name = trimmedArg.substring(i, firstSpace);
+
+    // Is the name valid?
+    if (!regexListOfEffects.test(name)) {
+      console.error(
+        formatStrings.failedCliParamWithArg,
+        `[effects|${lastIndex ?? "0"}]:`, `"${maybeTruncate(arg)}"`,
+        "is not a valid effects list"
+      )
+      process.exit(1)
+    }
+
+    // No semi-colons anywhere, not a list
+    if (!listMarkerExists) {
+      values = trimmedArg.substring(firstSpace + 1);
+      i = length;
+    } else {
+      // It's a list
+      firstSemiColon = trimmedArg.indexOf(";", firstSpace + i)
+      // No more semi-colons found
+      if (firstSemiColon === -1) {
+        values = trimmedArg.substring(firstSpace + 1);
+        i = length;
+      } else {
+        // Normal case
+        values = trimmedArg.substring(firstSpace + 1, firstSemiColon);
+        i = firstSemiColon + 1;
+      }
+    }
+
     // Contains an effect name as value
     if (regexListOfEffects.test(values)) {
       console.error(
         formatStrings.failedCliParamWithArg,
-        "[effects]: Cannot use",
+        `[effects|${lastIndex ?? "0"}]: Cannot use`,
         `"${maybeTruncate(values.match(regexListOfEffects)![0])}"`,
         `\b, an effect name, inside ${
           underline+bold + name + endUnderline+endBold
@@ -1366,9 +1381,9 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
       )
       process.exit(1)
     }
-    list[i++] = {
+    list[listIndex++] = {
       effect: name as import("./types/mainFunctions.mts").SoxEffectNames,
-      values: values?.split(splitRegex)
+      values: values?.split(" ")
     };
   }
 
