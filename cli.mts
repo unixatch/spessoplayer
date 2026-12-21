@@ -1300,6 +1300,11 @@ const setFormat = (arg: string): void | never => {
   process.exit(1)
 }
 /**
+  Practically equivalent to .trim().replace(/ * (.)/g, " $1") but faster
+  since there's no need for regex and it's a single invocation
+*/
+let normalizeTo1Space: ((arg: string) => string) | undefined;
+/**
  * Applies effects from the user's string passed through --effects
  * @param {String} arg - the comma-separeted string to parse
  */
@@ -1328,8 +1333,35 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
 
   // Parsing of the string
   type effectsListType = import("./types/mainFunctions.mts").effectsListType
+  normalizeTo1Space ??= string => {
+    const length = string.length;
+    let newString = "";
+
+    for (let i = 0; i < length; ++i) {
+      switch (string[i]) {
+        case "\t": case "\n": // Whitespace characters
+        case "\v": case "\f":
+        case "\r": case  " ":
+          continue;
+
+        default:
+          // Found normal character
+          newString += string[i];
+
+          // Whitespace character right beside it?
+          //   → convert it to a space
+          switch (string[i+1]) {
+            case "\t": case "\n":
+            case "\v": case "\f":
+            case "\r": case  " ":
+              newString += " ";
+          }
+      }
+    }
+    return newString;
+  };
   const list: effectsListType = [],
-        trimmedArg = arg.trim().replace(/ * (.)/g, " $1"),
+        trimmedArg = normalizeTo1Space(arg),
         length = trimmedArg.length;
 
   // Parser
