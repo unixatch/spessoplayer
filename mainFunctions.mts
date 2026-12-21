@@ -1712,9 +1712,20 @@ async function startPlayer(
     const fullUrl = new URL(req.url as string, `http://localhost:${port}`);
     const index = fullUrl.searchParams.get("index");
 
-    if (fullUrl.pathname !== "/song" && index === null) {
-      res.end()
-      return
+    // Handles other types of requests
+    switch (fullUrl.pathname) {
+      case "/song-amount":
+        res.end(`${Options.amountOfSongs}`)
+        return
+      case "/song-index-range":
+        res.end(`0-${Options.amountOfSongs - 1}`)
+        return
+
+      default:
+        if (index === null) {
+          res.end()
+          return
+        }
     }
     promisesOfPrograms.length &&= 0;
     const realIndex = Number(index),
