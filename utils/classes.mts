@@ -22,7 +22,7 @@ import type { Options } from "./utils.mts"
 import type { effectsListType } from "../types/mainFunctions.mts"
 import type {
   _dynamicOptionsObject, allOptionalOptionsKeys as _optKeys
-} from "../types/utils.mts"
+} from "../types/utils/utils.mts"
 
 /**
  * Adds/updates properties with an index to Options class

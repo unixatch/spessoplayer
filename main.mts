@@ -46,7 +46,7 @@ import type { BasicMIDI } from "spessasynth_core"
 import type {
   progressBuffersIntfc, spessasynthLoggingIntfc
 } from "./types/mainFunctions.mts"
-import type { perSongOptions } from "./types/utils.mts"
+import type { perSongOptions } from "./types/utils/utils.mts"
 import type * as $_ from "./types/main.mts"
 
 let isVerboseLevelSet: boolean, argv = process.argv;

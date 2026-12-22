@@ -2,7 +2,7 @@ import type { Options } from "../../utils/utils.mts"
 import type { effectsListType } from "../mainFunctions.mts"
 import type {
   allOptions, allOptionalOptionsKeys as _optKeys
-} from "../utils.mts"
+} from "../utils/utils.mts"
 
 declare module "../../utils/classes.mts" {
   /** addIndexedProperties's list parameter type */

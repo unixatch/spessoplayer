@@ -12,7 +12,7 @@ import type {
 import type {
   formats, perSongOptions, dryRunType,
   nonSpecificProperties, fileModeOptionsKeys, serverModeOptionsKeys
-} from "./utils.mts"
+} from "./utils/utils.mts"
 import type {
   BasicMIDI, SpessaSynthSequencer, SpessaSynthProcessor
 } from "spessasynth_core"

@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process"
 import type { Options } from "../utils/utils.mts"
 import type { MainOptions } from "../utils/classes.mts"
-import type { AddThis, boundFunctionLessFirstArg } from "./utils.mts"
+import type { AddThis, boundFunctionLessFirstArg } from "./utils/utils.mts"
 import type {
   setLoopFadeInterpolation, setLoopParameterTimeValue,
   setLoopParameterValue, actUpOnPassedArgs

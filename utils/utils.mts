@@ -27,7 +27,7 @@ import type {
   gettingAsyncSetTimeout, dryRunType,
   _dynamicOptionsObject, perSongOptions, allOptions,
   UnwantedNonZeroErrorExtras, groupsChecked
-} from "../types/utils.mts"
+} from "../types/utils/utils.mts"
 
 export const sep = process.platform === "win32" ? "\\" : "/";
 

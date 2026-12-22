@@ -1,4 +1,4 @@
-import type { allOptions } from "./utils.mts"
+import type { allOptions } from "./utils/utils.mts"
 import type { effectsObjectParams, effectsListType } from "./mainFunctions.mts"
 
 import type { ChildProcessWithoutNullStreams } from "node:child_process"

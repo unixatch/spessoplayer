@@ -1,4 +1,4 @@
-import type { effectsListType } from "./mainFunctions.mts"
+import type { effectsListType } from "../mainFunctions.mts"
 
 /** If T is perSongOptions, make V a list or not */
 type pSO<T = string, V = unknown> = (
