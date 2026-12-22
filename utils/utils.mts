@@ -133,15 +133,15 @@ function log(
   let date = nowInstant?.().toString();
   date ??= new Date().toISOString();
   const logOptions = this?.verboseLevel ? this : Options;
-  const verboseLevel: number | undefined = (
+  const verboseLevel = (
     logOptions === Options
-      ? (logOptions  as typeof Options).getValue("verboseLevel")
-      : (logOptions  as typeof this   )!.verboseLevel
+      ? (logOptions as typeof Options).getValue<"verboseLevel">("verboseLevel")
+      : (logOptions as typeof this   )!.verboseLevel
   );
-  const logFilePath: string | undefined = (
+  const logFilePath = (
     logOptions === Options
-      ? (logOptions  as typeof Options).getValue("logFilePath")
-      : (logOptions  as typeof this   )!.logFilePath
+      ? (logOptions as typeof Options).getValue<"logFilePath">("logFilePath")
+      : (logOptions as typeof this   )!.logFilePath
   );
 
   if (Number.isNaN(debugLevelSpesso)
@@ -415,7 +415,7 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
    */
   static manageAuxiliaryFileOptions<T extends string, U>(
     name: T, value: U, index?: number, getter?: boolean
-  ): U | void | never {
+  ): U | undefined | never {
     switch (name) {
       case "dryRun":
         this.#dryRun ??= (

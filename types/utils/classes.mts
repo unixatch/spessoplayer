@@ -27,9 +27,11 @@ declare module "../../utils/classes.mts" {
     | string | boolean | effectsListType
     | number | number[]
 
+  /** Equivalent to {@link _optKeys} - 2 alias properties */
+  type _optKeys_noExtras = Exclude<_optKeys, "stdoutEffects" | "stdoutReverbVolume">
+
   /** {@link MainOptions.getValue}'s return value */
-  type getValueReturnValue =
-    | allOptions[Exclude<_optKeys, "stdoutEffects" | "stdoutReverbVolume">]
-    | void | never
+  type getValueReturnType<T extends _optKeys_noExtras> =
+    Pick<allOptions, T>[T] | never
 }
 

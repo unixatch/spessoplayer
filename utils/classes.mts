@@ -233,7 +233,9 @@ export abstract class MainOptions {
    * Retrieves a property's value
    * @throws {TypeError} if name is not a string
    */
-  static getValue(this: typeof Options, name: _optKeys): getValueReturnValue {
+  static getValue<T extends _optKeys_noExtras>(
+    this: typeof Options, name: _optKeys
+  ): getValueReturnType<T> | undefined {
     return (
       name === "logFilePath"
         ? this.manageAuxiliaryFileOptions(name, undefined, undefined, true)
