@@ -1299,17 +1299,19 @@ const setFormat = (arg: string): void | never => {
   )
   process.exit(1)
 }
+/** All effects available to SoX */
+let regexListOfEffects: RegExp;
 /**
   Practically equivalent to .trim().replace(/ * (.)/g, " $1") but faster
   since there's no need for regex and it's a single invocation
 */
-let normalizeTo1Space: ((arg: string) => string) | undefined;
+let normalizeTo1Space: (arg: string) => string;
 /**
  * Applies effects from the user's string passed through --effects
  * @param {String} arg - the comma-separeted string to parse
  */
 const setEffects = (arg: string, lastIndex?: string): void | never => {
-  const regexListOfEffects = new RegExp(
+  const _regexListOfEffects = regexListOfEffects ??= new RegExp(
     "allpass|band|bandpass|bandreject|bass|bend|biquad" +
     "|chorus|channels|compand|contrast|dcshift|deemph|delay" +
     "|dither|divide|downsample|earwax|echo|echos|equalizer" +
@@ -1321,7 +1323,7 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
     "|treble|tremolo|trim|upsample|vad|vol"
   );
   // Does it even have a valid effect name?
-  if (!regexListOfEffects.test(arg)) {
+  if (!_regexListOfEffects.test(arg)) {
     console.error(
       formatStrings.failedCliParamWithArg,
       `[effects|${lastIndex ?? "0"}]:`, `"${maybeTruncate(arg)}"`,
@@ -1374,7 +1376,7 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
         name = trimmedArg.substring(i, firstSpace);
 
     // Is the name valid?
-    if (!regexListOfEffects.test(name)) {
+    if (!_regexListOfEffects.test(name)) {
       console.error(
         formatStrings.failedCliParamWithArg,
         `[effects|${lastIndex ?? "0"}]:`, `"${maybeTruncate(arg)}"`,
@@ -1402,11 +1404,11 @@ const setEffects = (arg: string, lastIndex?: string): void | never => {
     }
 
     // Contains an effect name as value
-    if (regexListOfEffects.test(values)) {
+    if (_regexListOfEffects.test(values)) {
       console.error(
         formatStrings.failedCliParamWithArg,
         `[effects|${lastIndex ?? "0"}]: Cannot use`,
-        `"${maybeTruncate(values.match(regexListOfEffects)![0])}"`,
+        `"${maybeTruncate(values.match(_regexListOfEffects)![0])}"`,
         `\b, an effect name, inside ${
           underline+bold + name + endUnderline+endBold
         }'s values`
