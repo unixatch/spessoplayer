@@ -24,14 +24,6 @@ import type {
   _dynamicOptionsObject, allOptionalOptionsKeys as _optKeys
 } from "../types/utils.mts"
 
-type listUsedInReverse = Array<
-  | string          | number    | boolean
-  | effectsListType | undefined
->;
-type addIndexedPropertiesThat = typeof EffectsOptions & typeof Options
-type anyKnownClasses =
-  | typeof MainOptions | typeof EffectsOptions
-  | typeof Options
 /**
  * Adds/updates properties with an index to Options class
  * @param {(MainOptions|EffectsOptions)} that
@@ -95,7 +87,6 @@ function checkValueAndExistence(
   if (property) that!._options[property] ??= [];
 }
 
-type indexedStringValue = string | number | number[] | boolean | effectsListType
 export interface MainOptions {
   new (...args: any[]): InstanceType<any>
 }
@@ -113,7 +104,7 @@ export abstract class MainOptions {
   static addIndexedStringValue(
     name: _optKeys, index: number | typeof NaN | undefined,
     value?: indexedStringValue
-  ): indexedStringValue | void | never {
+  ): typeof value | void | never {
     if (Number.isNaN(index)) index = undefined;
 
     switch (name) {
@@ -242,7 +233,7 @@ export abstract class MainOptions {
    * Retrieves a property's value
    * @throws {TypeError} if name is not a string
    */
-  static getValue(this: typeof Options, name: _optKeys): any | never {
+  static getValue(this: typeof Options, name: _optKeys): getValueReturnValue {
     return (
       name === "logFilePath"
         ? this.manageAuxiliaryFileOptions(name, undefined, undefined, true)
