@@ -831,6 +831,7 @@ async function applyExternalEffects<T extends string>(
       .join(" ")
   )
 
+  // Prettier SoX error/warning messages
   sox.stderr.on("data", (data: Buffer): void => {
     const stringOfError = data.toString();
     const connectionResetRegex = /sox FAIL sox: `-' error writing output file: Connection reset by peer\n/g,
@@ -867,6 +868,7 @@ async function applyExternalEffects<T extends string>(
         .replace(optionalParametersPatch, "\x1b[0m")
     )
   })
+  // Sox's promise
   promisesOfPrograms.push(
     new Promise<number>((resolve, reject): void => {
       sox.once("exit", (exitCode: number) => {
@@ -888,10 +890,15 @@ async function applyExternalEffects<T extends string>(
   )
   log(DEBUG_LVL, "Added SoX promise")
 
+  // Write the header first if possible
+  if (stdoutHeader && !rawMode) sox.stdin.write(stdoutHeader)
+
+  // Maybe pipe SoX's stdout to another process' stdin/stream
   if (stdout !== "pipe") sox.stdout.pipe(
     stdout as NodeJS.WriteStream, { end: sendEOF }
   )
-  if (stdoutHeader && !rawMode) sox.stdin.write(stdoutHeader)
+
+  // Handle the given readStream if it exists
   addErrorEventToDest?.(
     readStream?.pipe?.(sox.stdin)
       ?? sox.stdin
@@ -2017,6 +2024,7 @@ async function prepareDestination(
   if (!isStdout && (needsConvertion || effects) && !specificRange) {
     // Necessary because otherwise the runtime
     // doesn't write the length in hex before the data
+    // (HTTP 1.1 transfer-encoding requirement)
     transferEncodingHandler = data => {
       if (res!.writableEnded) return;
       res!.write(data)
