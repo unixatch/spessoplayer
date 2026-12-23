@@ -1,4 +1,5 @@
 import type { effectsListType } from "../mainFunctions.mts"
+import type { Options } from "../../utils/utils.mts"
 
 /** If T is perSongOptions, make V a list or not */
 type pSO<T = string, V = unknown> = (
@@ -13,22 +14,25 @@ export type gettingAsyncSetTimeout = typeof setTimeout & {
   [key in symbol]: typeof setTimeout.__promisify__
 }
 
-/** General properties available for all modes inside perSongOptions */
+/** General properties available for all modes inside {@link perSongOptions} */
 export type nonSpecificProperties =
   | "loopAmount" | "loopStart"       | "loopEnd"
   | "volume"     | "channelVolume"   | "drumsVolume" | "reverbVolume"
   | "effects"    | "externalEffects" | "sampleRate"  | "loopFade"
   | "loopFadeStart" | "loopFadeDuration" | "loopFadeInterpolation"
   | "hardStop"
-/** perSongOptions exclusive properties for file mode */
+
+/** {@link perSongOptions} exclusive properties for file mode */
 export type fileModeOptionsKeys =
   | "fileOutputs" | "noProgress" | "progressDelay" | "showUsage"
-/** perSongOptions exclusive properties for server mode */
+
+/** {@link perSongOptions} exclusive properties for server mode */
 export type serverModeOptionsKeys = "daemon"
+
 /** Available file formats */
 export type formats =
   | ("pcm" | "s16le")     | "f32le"
-  | ("wav" | "wave" | "") | "flac"  | "mp3"   | "opus"
+  | ("wav" | "wave" | "") | "flac"  | "mp3" | "opus"
 
 /** Creates an object that contains all keys set to true */
 type Booleans<T extends string> = {
@@ -91,17 +95,23 @@ export type allOptionalOptionsKeys = keyof {
   [K in keyof allOptions as string extends K ? never : K]: allOptions[K]
 } | "stdoutEffects" | "stdoutReverbVolume"
 
+/**
+  Private properties of {@link Options} class
+  @internal
+  @private
+*/
 interface privateProperties {
   logFilePath?: string, dryRun?: dryRunType,
   files: Set<string>[]
 }
-/** Options.all return type */
-export interface allOptions extends _optionsObject, privateProperties {
+/** {@link Options.all} return type */
+export interface allOptions extends Readonly<_optionsObject>, Readonly<privateProperties> {
   songIndex?: number
 }
+/** {@link Options.getOptionsOfSong} return type */
 export
 interface perSongOptions
-extends _optionsObject<"perSongOptions">, privateProperties {
+extends _optionsObject<"perSongOptions">, Readonly<privateProperties> {
   midiFile:     string, soundfontFile: string | SharedArrayBuffer,
   /** index of the Set/group the song is in */
   indexOfGroup: number, sampleRate?: number
@@ -115,6 +125,9 @@ export interface UnwantedNonZeroErrorExtras {
   exitCode: number,
   stdout?: string[], stderr?: string[]
 }
+
+/** Undo readonly modifier */
+export type Writeable<T> = { -readonly [P in keyof T]: T[P] };
 
 /** The representation of a normal arrow function with a rest argument */
 type restFunction = (...args: any) => any

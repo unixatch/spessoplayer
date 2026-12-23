@@ -200,7 +200,7 @@ export interface effectsObjectParams<T = unknown> {
     | "pipe" | "ignore"
   ),
   destination?: "-" | string,
-  effects: effectsListType | flattenEffectsList,
+  effects: effectsListType,
   sampleRate?: 48000 | number,
   /** type of raw (pcm) to use */
   rawMode?: "s16" | "f32" | false,

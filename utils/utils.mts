@@ -26,7 +26,7 @@ import type { extLessFiles } from "../types/cli.mts"
 import type {
   gettingAsyncSetTimeout, dryRunType,
   _dynamicOptionsObject, perSongOptions, allOptions,
-  UnwantedNonZeroErrorExtras, groupsChecked
+  UnwantedNonZeroErrorExtras, groupsChecked, Writeable
 } from "../types/utils/utils.mts"
 
 export const sep = process.platform === "win32" ? "\\" : "/";
@@ -717,7 +717,9 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
    */
   static getOptionsOfSong(index: number): perSongOptions {
     this.#checkValueAndExistence(index, "number")
-    type dynamicPerSongOptions = perSongOptions & { [key: string]: any }
+    type dynamicPerSongOptions = Writeable<
+      perSongOptions & { [key: string]: any }
+    >
     const songOptionsObject: dynamicPerSongOptions = Object.create(null);
     const actualIndex = index && index * 3;
     const {
@@ -757,7 +759,7 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
    * @return {Object} all available options
    */
   static get all(): allOptions {
-    const returnObject: allOptions = {
+    const returnObject: Writeable<allOptions> = {
       ...this._options, files: structuredClone(this.#files)
     };
     if (this.#fileOutputs) {
@@ -766,7 +768,7 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
     if (this.#dryRun)      returnObject.dryRun = this.#dryRun;
     if (this.#logFilePath) returnObject.logFilePath = this.#logFilePath;
 
-    return returnObject;
+    return Object.freeze(returnObject);
   }
 }
 /**
