@@ -429,8 +429,12 @@ async function formatManager({
 
       const doneSettingUpMsg = "Done setting up" + ((dryRun) ? " dry run" : "");
       addPipingFunction((whereToConnect: $_.whereToConnectType, end: boolean, noPipe = false) => {
-        type _destType = import("node:http").ServerResponse | typeof whereToConnect
-        const destination: _destType = res ?? whereToConnect;
+        type _destType = typeof whereToConnect | import("node:http").ServerResponse
+        const destination: _destType = (
+          effects
+            ? whereToConnect
+            : (res ?? whereToConnect)
+        );
         if (noPipe) return addErrorEventToDest(
           readStream!.once("error", streamErrorHandling)
         );
