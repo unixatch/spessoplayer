@@ -793,14 +793,14 @@ async function applyExternalEffects<T extends string>(
   */
   const { spawn } = child_process ??= await import("node:child_process");
   // cloning the effects array so that it can be unpacked
-  const oldEffectsArray = [...effects as $_.effectsListType];
-  effects.length = 0;
+  const oldEffectsArray = [...effects as $_.effectsListType],
+        newEffects: $_.flattenEffectsList = [];
   for (const { effect, values } of oldEffectsArray) {
     if (values) {
-      (effects as $_.flattenEffectsList).push(effect, ...values)
+      newEffects.push(effect, ...values)
       continue
     }
-    (effects as $_.flattenEffectsList).push(effect)
+    newEffects.push(effect)
   }
 
   const soxArgs: string[] = [];
@@ -813,13 +813,12 @@ async function applyExternalEffects<T extends string>(
       "--encoding", (rawMode === "f32") ? "floating-point" : "signed-integer",
       "--rate", `${sampleRate}`, "--channels", "2",
       "--endian", "little", "-",
-      "--type", rawMode, destination, ...effects as $_.flattenEffectsList
+      "--type", rawMode, destination, ...newEffects
     )
   } else {
     soxArgs.push(
       "--type", "wav", "-",
-      "--type", "wav", destination,
-      ...effects as $_.flattenEffectsList
+      "--type", "wav", destination, ...newEffects
     )
   }
   const sox = spawn(program, soxArgs, {
