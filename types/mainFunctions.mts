@@ -169,11 +169,6 @@ export type SoxEffectNames = (
 */
 export type effectsListType = Array<{effect: SoxEffectNames, values?: string[]}>
 
-/** {@link effectsListType} but with 1 level below of nesting */
-export type flattenEffectsList =
-  effectsListType[0]["effect"][]
-  & NonNullable<effectsListType[0]["values"]>
-
 /**
   Similar to {@link whereToConnectType} but
   this is used for addErrorEventToDest function inside formatManager
