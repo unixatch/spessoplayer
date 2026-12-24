@@ -833,11 +833,13 @@ async function applyExternalEffects<T extends string>(
   // Prettier SoX error/warning messages
   sox.stderr.on("data", (data: Buffer): void => {
     const stringOfError = data.toString();
-    const connectionResetRegex = /sox FAIL sox: `-' error writing output file: Connection reset by peer\n/g,
-          noSeekWarning = /\n*sox WARN \w*:.*can't seek.*\n*/g;
-    // Do not print if these regexes match stringOfError
-    if (stringOfError.match(connectionResetRegex)
-        || stringOfError.match(noSeekWarning)) return;
+    // Do not print if these strings are found in stringOfError
+    if (
+      stringOfError.includes("sox FAIL")
+        && stringOfError.includes("Connection reset by peer\n")
+      || stringOfError.includes("sox WARN")
+        && stringOfError.includes("can't seek")
+    ) return;
 
     const [
       numbers,
