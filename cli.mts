@@ -38,14 +38,8 @@ function endsWithSupportedExtension(arg: string) {
     || arg.endsWith(".s16le") || arg.endsWith(".f32le")
   );
 }
-const regexes = {
-  //                           [HH:]MM:SS.sss
-  ISOTimestamp: /(?<optional>(?:\d{2}:)*)*\d{2}:\d{2}(\.\d)*/,
-  areDecibels: /^(?:-|\+*)[\d.]+dB/,
-  decibelNumber: /^((?:-|\+*)[\d.]+)dB/,
-  isPercentage: /^[\d.]+%$/,
-  percentageNumber: /^([\d.]+)%$/
-};
+//                                 [HH:]MM:SS.sss
+const ISOTimestamp = /(?<optional>(?:\d{2}:)*)*\d{2}:\d{2}(\.\d)*/;
 const testFunctions = {
   stdout: (set: Set<string>) => set.has("-"),
   help(set: Set<string>) {
@@ -1167,7 +1161,7 @@ const setLoopParameterTimeValue = (
     log(INFO_LVL, `Set ${name} to ${number} at ${lastIndex} index`)
     return;
   }
-  const timeStampMatch = arg.match(regexes.ISOTimestamp);
+  const timeStampMatch = arg.match(ISOTimestamp);
   if (timeStampMatch) {
     // ISO Time format checks
     const {
@@ -1489,8 +1483,18 @@ const setVolumeParameter = (
     number, lastIndexNumber, lastIndexString
   } = getArgInfos(arg, lastIndex);
 
-  if (regexes.areDecibels.test(arg)) {
-    const dB = Number(arg.match(regexes.decibelNumber)![1]);
+  if (arg.endsWith("dB")) {
+    const dB = Number(arg.substring(0, arg.indexOf("dB")));
+
+    // Failed to convert to a valid number
+    if (Number.isNaN(dB)) {
+      console.error(
+        formatStrings.failedCliParamWithArg,
+        `[${name}|${lastIndexString}]:`, maybeTruncate(arg),
+        invalidVolumeString
+      )
+      process.exit(1)
+    }
     let dBNumber: number | number[] = (
       10**(dB/(name === "reverb-volume" ? 20 : 10))
     );
@@ -1507,8 +1511,18 @@ const setVolumeParameter = (
     )
     return;
   }
-  if (regexes.isPercentage.test(arg)) {
-    const percentage = Number(arg.match(regexes.percentageNumber)![1]);
+  if (arg.endsWith("%")) {
+    const percentage = Number(arg.substring(0, arg.indexOf("%")));
+
+    // Failed to convert to a valid number
+    if (Number.isNaN(percentage)) {
+      console.error(
+        formatStrings.failedCliParamWithArg,
+        `[${name}|${lastIndexString}]:`, maybeTruncate(arg),
+        invalidVolumeString
+      )
+      process.exit(1)
+    }
     let toFloat: number | number[] = percentage / 100;
 
     if (isChannelVolume) toFloat = (
