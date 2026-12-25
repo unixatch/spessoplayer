@@ -755,20 +755,46 @@ const actUpOnPassedArgs = async (
   */
   await Promise.all(await Promise.all(setFilePromises))
   if (!Options.areGroupsValid()) {
-    let infos;
-    if (Options.getValue("confirmation")) {
-      infos = Options.getConfirmationTable();
-
-      if (Options.getValue("noTable") && infos) {
-        for (const i of infos) console.error(i)
-      } else {
-        console.table(infos)
-      }
+    if (!isVerboseLevelSet) {
+      loadingAnimation?.kill()
+      process.stderr.write("\x1b[K")
     }
+    const infos = Options.getConfirmationTable();
+    if (!infos) {
+      console.error(formatStrings.errorText, "Some groups are invalid")
+      process.exit(1)
+    }
+    const noTable = Options.getValue("noTable");
+    // Buffer all the text
+    process.stderr.cork()
 
-    console.error(
-      formatStrings.errorText, "Some groups are invalid"
-    )
+    // Remove valid groups and keep broken ones
+    for (let i = 0; i < infos.length; ++i) {
+      if (Options.groupsChecked?.[i]) {
+        if (!noTable) delete infos[i]
+        continue
+      }
+      if (!noTable) continue
+
+      // no console.table section
+      const invalidGroup = infos[i];
+      if (invalidGroup) console.error(
+        `index ${normalYellow}%d${normal}:`, i, invalidGroup
+      )
+    }
+    // Printing invalid groups
+    if (!noTable) {
+      const customConsole = (
+        typeof Deno !== "undefined"
+          ? new (await import("node:console")).Console(process.stderr)
+          : new console.Console(process.stderr)
+      );
+      customConsole.table(infos)
+    }
+    console.error(formatStrings.errorText, "Some groups are invalid");
+
+    // Flush the buffered  text
+    process.stderr.uncork()
     process.exit(1)
   }
   return [loadingAnimation, loadingAnimationCleanupFunc];
