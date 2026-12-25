@@ -358,7 +358,7 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
    * @type {(undefined|Object|null)}
    * @private
    */
-  static groupsChecked?: groupsChecked;
+  static readonly groupsChecked?: groupsChecked;
   /**
    * How many groups have been created
    * (doesn't include empty slots)
@@ -473,9 +473,9 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
     // It checks that there's at least
     // a soundfont + midi couple at any index
     if (!this.groupsChecked?.[index]) validGroupCheckBlock: {
-      this.groupsChecked ??= Object.create(null, {
-        length: { value: 0, writable: true }
-      });
+      (this.groupsChecked as Writeable<groupsChecked>) ??= Object.create(
+        null, { length: { value: 0, writable: true } }
+      );
       switch (this.groupsChecked![index]) {
         case undefined: default: { // init
           this.groupsChecked![index] ||= isSoundfont ? false : null;
