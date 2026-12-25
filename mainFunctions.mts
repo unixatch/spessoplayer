@@ -223,7 +223,10 @@ async function formatManager({
   let pipingFunction: $_.pipingFunctions._all;
   switch (format) {
     case "wave":
-    case /^.*(?:\.wav|\.wave)$/.test(outFile as string): {
+    case (
+      typeof outFile === "string"
+      && (outFile.endsWith(".wav") || outFile.endsWith(".wave"))
+    ): {
       let doneSettingUpMsg = "Done setting up";
       if (isToFile) {
         const newName = newFileName(outFile as string, createNewFileNameAnyway);
@@ -370,7 +373,13 @@ async function formatManager({
       break;
     }
     case "pcm": case "s16le": case "f32le":
-    case /^.*\.(?:s16le|f32le|pcm)$/.test(outFile as string): {
+    case (
+      typeof outFile === "string" && (
+        outFile.endsWith(".s16le")
+        || outFile.endsWith(".f32le")
+        || outFile.endsWith(".pcm")
+      )
+    ): {
       if (isToFile) {
         const newName = newFileName(outFile as string, createNewFileNameAnyway);
         fileOutputs![fileOutputs!.indexOf(outFile as string)] = newName;
