@@ -1273,7 +1273,7 @@ async function toStdout({
     startFading
   });
 
-  let promisesOfPrograms: $_.promisesOfProgramsType | undefined = [];
+  let promisesOfPrograms: $_.promisesOfProgramsType = [];
   let pipingFunction = await formatManager({
     format, readStream, res,
     ...options,
@@ -1337,7 +1337,7 @@ async function toFile({
   type tmpVars<T = unknown> = [
     Uint8Array | undefined,
     typeof import("./wavFunctions.mts").getWavHeader | undefined,
-    typeof import("./wavFunctions.mts").getData      | undefined,
+    typeof import("./wavFunctions.mts").getData,
     maybe<SpessaSynthSequencer, T>, maybe<SpessaSynthProcessor, T>,
     maybe<number, T>,               $_.initSpessaSynthObj["startFading"],
     BasicMIDI | undefined
@@ -1419,8 +1419,8 @@ async function toFile({
       startFading
     })
   );
-  let promisesOfPrograms: $_.promisesOfProgramsType | undefined = [],
-      pipingFunctions: ($_.pipingFunctions.fileMode | undefined)[] | undefined = [];
+  let promisesOfPrograms: $_.promisesOfProgramsType = [],
+      pipingFunctions: ($_.pipingFunctions.fileMode | undefined)[] = [];
   const addFunction = async (outFile?: string | FO_CONSTANTS): Promise<void> => {
     const isf32le = (outFile as string | undefined)?.endsWith(".f32le");
     pipingFunctions!.push(
@@ -1507,7 +1507,7 @@ class Progress {
     A normal Date class that
     could be used inside {@link Progress.updateProgress}
   */
-  #date: Date | undefined;
+  #date?: Date;
 
   /** song's index */
   #index: ConstructorParameters<typeof Progress>[1];

@@ -107,11 +107,15 @@ const {
 } = listOfOptions;
 
 if (confirmation) {
-  loadingAnimation?.kill()
+  if (!isVerboseLevelSet) loadingAnimation?.kill()
+
   const infos = Options.getConfirmationTable();
+
+  process.stdout.cork()
   if (noTable && infos) {
     for (const i of infos) console.log(i)
   } else console.table(infos)
+  process.stdout.uncork()
 
   const rl = (
     (await import("node:readline/promises"))
