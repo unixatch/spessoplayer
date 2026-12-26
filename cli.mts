@@ -29,7 +29,7 @@ import {
 import type * as $_ from "./types/cli.mts"
 import type { SpawnSyncReturns } from "node:child_process"
 
-function endsWithSupportedExtension(arg: string) {
+function endsWithSupportedExtension(arg: string): boolean {
   return (
        arg.endsWith(".opus")  || arg.endsWith(".mp3" )
     || arg.endsWith(".wav" )  || arg.endsWith(".wave")
@@ -40,9 +40,9 @@ function endsWithSupportedExtension(arg: string) {
 }
 //                                 [HH:]MM:SS.sss
 const ISOTimestamp = /(?<optional>(?:\d{2}:)*)*\d{2}:\d{2}(\.\d)*/;
-const testFunctions = {
-  stdout: (set: Set<string>) => set.has("-"),
-  help(set: Set<string>) {
+const argFinders: $_setFunctions = {
+  stdout: set => set.has("-"),
+  help(set) {
     return (
       set.has("--help")
       || set.has("/help")
@@ -50,20 +50,20 @@ const testFunctions = {
       || set.has("/?")
     );
   },
-  loop(set: Set<string>) {
+  loop(set) {
     return (
       set.has("--loop")
       || set.has("/loop")
       || set.has("-l") || set.has("/l")
     );
   },
-  version(set: Set<string>) {
+  version(set) {
     return (
       set.has("--version") || set.has("/version")
       || set.has("-V") || set.has("/V")
     );
   },
-  uninstall(set: Set<string>) {
+  uninstall(set) {
     return (
       set.has("--uninstall") || set.has("/uninstall")
       || set.has("-u") || set.has("/u")
@@ -198,15 +198,15 @@ const actUpOnPassedArgs = async (
   const newArguments = args?.slice(2) ?? newArgs,
         newArgumentsSet: Set<string> = new Set(newArguments);
 
-  if (newArguments.length === 0 || testFunctions.help(newArgumentsSet)) {
+  if (newArguments.length === 0 || argFinders.help(newArgumentsSet)) {
     await help()
     process.exit()
   }
-  if (testFunctions.version(newArgumentsSet)) {
+  if (argFinders.version(newArgumentsSet)) {
     await version()
     process.exit()
   }
-  if (testFunctions.uninstall(newArgumentsSet)) {
+  if (argFinders.uninstall(newArgumentsSet)) {
     await uninstall()
     process.exit()
   }
@@ -288,7 +288,7 @@ const actUpOnPassedArgs = async (
     process.exit(1)
   };
   const setFileOutputs = (type: string, index: number, arg: string): void | never => {
-    isStdout ??= testFunctions.stdout(newArgumentsSet);
+    isStdout ??= argFinders.stdout(newArgumentsSet);
     if (isStdout) stdoutFileModeConflictError()
     if (Options.getValue("daemon")) {
       log(WARNING_LVL,
@@ -313,7 +313,7 @@ const actUpOnPassedArgs = async (
     nameRequired?: boolean,
     optionsFunc?: $_optionsFuncType
   ): ReturnType<typeof func> | void => {
-    loopExists ??= testFunctions.loop(newArgumentsSet);
+    loopExists ??= argFinders.loop(newArgumentsSet);
     if (!loopExists) {
       log(WARNING_LVL, `Skipping ${name} because loop isn't set`)
       return;
@@ -451,7 +451,7 @@ const actUpOnPassedArgs = async (
         break;
       }
       case "daemon": case "D": {
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         if (!isStdout) {
           Options.addBooleanValue("daemon")
           log(INFO_LVL, "Set daemon mode")
@@ -470,7 +470,7 @@ const actUpOnPassedArgs = async (
       }
       case "max-threads": case "threads":
       case "mt":          case "T": {
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         if (!isStdout) {
           setMaxThreads(nextArg)
         } else {
@@ -482,7 +482,7 @@ const actUpOnPassedArgs = async (
         break;
       }
       case "show-usage": case "U": {
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         if (!isStdout) {
           Options.addBooleanValue("showUsage", true)
           log(INFO_LVL, "Set show-usage flag")
@@ -500,7 +500,7 @@ const actUpOnPassedArgs = async (
         break;
       }
       case "progress-delay": case "d": {
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         if (!isStdout) {
           setProgressDelay(nextArg)
           i++; break;
@@ -570,13 +570,13 @@ const actUpOnPassedArgs = async (
         i++; break;
       }
       case "sample-rate": case "r": {
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         setSampleRate(nextArg, lastIndex, isStdout)
         i++
         break;
       }
       case "reverb-volume": case "rvb": {
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         const isExternal = Options.externalEffectProcesser(Number(lastIndex));
         if (isExternal === true) {
           // Can't choose both
@@ -594,7 +594,7 @@ const actUpOnPassedArgs = async (
         i++; break;
       }
       case "effects": case "e": {
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         const isExternal = Options.externalEffectProcesser(Number(lastIndex));
         if (isExternal === false) {
           // Can't choose both
@@ -613,7 +613,7 @@ const actUpOnPassedArgs = async (
       case "no-smooth-end": case "hard-stop":
       case "nose":          case "hs": {
         const number = Number(lastIndex);
-        isStdout ??= testFunctions.stdout(newArgumentsSet);
+        isStdout ??= argFinders.stdout(newArgumentsSet);
         const isExternal = Options.externalEffectProcesser(number);
         if (isExternal === false) {
           // This is because it'd sound weird
@@ -659,7 +659,7 @@ const actUpOnPassedArgs = async (
         i++; break;
       }
       case "loop-fade": case "lF": {
-        loopExists ??= testFunctions.loop(newArgumentsSet);
+        loopExists ??= argFinders.loop(newArgumentsSet);
         if (!loopExists) {
           log(WARNING_LVL,
             "Skipping loop-fade because loop isn't set"

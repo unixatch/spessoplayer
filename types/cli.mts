@@ -8,6 +8,17 @@ import type {
 } from "../cli.mts"
 
 declare module "../cli.mts" {
+  /**
+    An object containg methods that use a Set of strings
+    to check if a known parameter exists, @see process.argv
+  */
+  type $_setFunctions = {
+    [_K in (
+      | "stdout" | "help"
+      | "loop"   | "version" | "uninstall"
+    )]: (set: Set<string>) => boolean
+  }
+
   /** {@link MainOptions.addIndexedNumberValue} without `name` parameter */
   type $_optionsFuncType = boundFunctionLessFirstArg<
     typeof MainOptions.addIndexedNumberValue
