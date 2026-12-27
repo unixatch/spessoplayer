@@ -129,9 +129,12 @@ function log(
   this: { verboseLevel?: number, logFilePath?: string } | void,
   level: number, ...messages: Array<string | Uint8Array | number>
 ): void {
+  // Time/date
   const time = performance.now().toFixed(2);
   let date = nowInstant?.().toString();
   date ??= new Date().toISOString();
+
+  // Find verboseLevel & logFilePath
   const logOptions = this?.verboseLevel ? this : Options;
   const verboseLevel = (
     logOptions === Options
@@ -144,17 +147,20 @@ function log(
       : (logOptions as typeof this   )!.logFilePath
   );
 
+  // If it should print
   if (Number.isNaN(debugLevelSpesso)
       && verboseLevel === undefined) return;
   if (debugLevelSpesso < level || verboseLevel! < level) return;
 
+  // Start of the log message
   const message = [
-    (this === logOptions ? "\r" : "") +
-    brightMagenta+date+normal,
+    (this === logOptions ? "\r" : "") + brightMagenta + date + normal,
     "["+normalYellow+time+" ms"+normal+"]",
     "{"+gray+LVL_TEXTS[level]+normal+"}"
   ];
   if (messages[0] === "Finished printing to stdout") message.unshift("\n")
+
+  // Adds color to user's provided message
   if (messages.includes("-")) {
     const length = messages.length;
     for (let i = 0; i < length; ++i) {
@@ -180,11 +186,31 @@ function log(
   const path = debugFileSpesso || logFilePath;
   if (!path) return;
 
-  const messageLength = message.length,
-        escapeSequenceRemover = /\x1b\[[0-9;]*m/g;
+  // Log to file section
+  const messageLength = message.length;
 
   for (let i = 0; i < messageLength; ++i) {
-    message[i] = message[i].replaceAll(escapeSequenceRemover, "");
+    const stringToClean = message[i],
+          strLength = stringToClean.length;
+
+    // Tries to cleanup the message string
+    let cleanString = stringToClean;
+    for (let i = 0; i < strLength; ++i) {
+      const start = cleanString.indexOf("\x1b");
+      if (start === -1) break;
+
+      const end = cleanString.indexOf("m", start);
+      if (end === -1) {
+        throw new Error(`Unexpected escape sequence found: ${
+          cleanString.substring(start).replaceAll("\x1b", "\\x1b")
+        }`)
+      }
+
+      cleanString = cleanString.replaceAll(
+        cleanString.substring(start, end+1), ""
+      )
+    }
+    message[i] = cleanString;
   }
   message.push("\n")
   fs.appendFileSync(path, message.join(" "))
