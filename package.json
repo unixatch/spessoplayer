@@ -30,11 +30,14 @@
     "prepublishOnly": "node prepublish.mts",
     "postinstall": "node install.mts"
   },
-  "dependencies": { "spessasynth_core": "^4.0.25" },
+  "dependencies": { "spessasynth_core": "^4.4.16" },
   "devDependencies": {
     "@types/deno": "^2.7.0",
     "@types/node": "^26.6.4",
     "typescript": "^7.0.2"
+  },
+  "patchedDependencies": {
+    "spessasynth_core@4.4.16": "patches/spessasynth_core@4.4.16.patch"
   }
 }
 

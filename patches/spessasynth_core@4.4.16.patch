@@ -1,0 +1,34 @@
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -4611,9 +4611,10 @@
+    * Sets a {@link GlobalSystemParameter} of the synthesizer.
+    * @param parameter The type of the system parameter to set.
+    * @param value The value to set for the system parameter.
++   * @param skipChannelUpdates if it should update all midi channels.
+    */
+-  setSystemParameter<P extends keyof GlobalSystemParameter>(parameter: P, value: GlobalSystemParameter[P]): void;
++  setSystemParameter<P extends keyof GlobalSystemParameter>(parameter: P, value: GlobalSystemParameter[P], skipChannelUpdates?: boolean): void;
+   /**
+    * A handler for missing presets during program change.
+    * By default, it warns to console, unless no sound bank has been added yet.
+    * It may be useful for allowing the synthesizer to work without any sound banks.
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -53918,13 +53918,15 @@
+ * Sets a system parameter of the synthesizer.
+ * @param parameter The type of the system parameter to set.
+ * @param value The value to set for the system parameter.
++* @param skipChannelUpdates if it should update all midi channels.
+ */
+-function setSystemParameterInternal(parameter, value) {
++function setSystemParameterInternal(parameter, value, skipChannelUpdates = false) {
+ 	if (this.systemParameters[parameter] === value) return;
+ 	const prev = this.systemParameters[parameter];
+ 	this.systemParameters[parameter] = value;
+-	for (const ch of this.midiChannels) ch.updateInternalParams();
++	if (!skipChannelUpdates)
++		for (const ch of this.midiChannels) ch.updateInternalParams();
+ 	switch (parameter) {
+ 		default: break;
+ 		case "voiceCap": {
+ 			const cap = Math.min(value, 1e6);

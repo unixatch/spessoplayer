@@ -1152,8 +1152,7 @@ function createReadable(Readable: typeof ReadableClass, {
         synth.setSystemParameter("gain", calculateFade())
       }
       if (!hardStop && !loopFade && filledSamples > startSmoothEnding) {
-        const {
-          systemParameters,
+        let {
           systemParameters: { effectsEnabled, reverbGain }
         } = synth;
         let sample_rate;
@@ -1163,19 +1162,17 @@ function createReadable(Readable: typeof ReadableClass, {
         );
 
         if (!effectsEnabled) {
-          systemParameters.delayGain      = 0;
-          systemParameters.chorusGain     = 0;
-          systemParameters.reverbGain     = 0;
-          systemParameters.effectsEnabled = true;
+          synth.setSystemParameter("gsDelayGain", 0, true)
+          synth.setSystemParameter("chorusGain" , 0, true)
+          synth.setSystemParameter("reverbGain" , 0, true)
+          synth.setSystemParameter("effectsEnabled", true) // ← Updates channels
         }
         // @ts-expect-error sample_rate being undefined is fine
         smoothEndingAmount ??= sample_rate < 15000 ? 1 : 1.78;
         if (reverbGain < smoothEndingAmount) {
-          systemParameters.delayGain = (
-            systemParameters.chorusGain = (
-              systemParameters.reverbGain += .02
-            )
-          );
+          synth.setSystemParameter("reverbGain" , reverbGain += .02, true)
+          synth.setSystemParameter("chorusGain" , reverbGain, true)
+          synth.setSystemParameter("gsDelayGain", reverbGain) // ← Updates channels
         }
       }
       if (!lastBytes) {
