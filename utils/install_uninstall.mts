@@ -22,12 +22,6 @@
 import "./colors.mts"
 import type { spawnSync as spawnS, StdioOptions } from "node:child_process"
 
-interface runProgramSyncIntfc {
-  spawnSync: typeof spawnS,
-  program: string, args?: string[],
-  stdioArray?: StdioOptions
-}
-
 /**
  * Clears lines from the last line up
  * @param {Number} lineY - line before the cursor in negative
@@ -45,6 +39,12 @@ const clearLastLines = (lineY: number): void => {
         clearScreenDown = "\x1b[0J";
 
   process.stdout.write(upNLines + clearScreenDown)
+}
+
+interface runProgramSyncIntfc {
+  spawnSync: typeof spawnS,
+  program: string, args?: string[],
+  stdioArray?: StdioOptions
 }
 /**
  * Checks program existence synchronously
@@ -69,72 +69,60 @@ export const formatStrings = {
   warningText: yellow+"%s"+normal,
   grayedOutText: gray+"%s"+normal
 };
+
+let packageManagers: string[];
+
+/** {@link tryToInstall}/{@link tryToUninstall} arguments to use for the package manager to create */
+let args: string[];
+
+/** child_process's stdio to use inside {@link tryToInstall}/{@link tryToUninstall} */
+type stdioArray = ["pipe", typeof process.stdout, typeof process.stderr]
+
+/** {@link tryToInstall}/{@link tryToUninstall}'s third argument */
+interface streamsToUse {
+  stdout: NodeJS.Process["stdout"],
+  stderr: NodeJS.Process["stderr"]
+}
+
 /** Tries to check and install the program via a package manager */
 function tryToInstall(
   packageToUse: string, spawnSync: typeof spawnS,
-  { stdout, stderr }: {
-    stdout: NodeJS.Process["stdout"],
-    stderr: NodeJS.Process["stderr"]
-  }
+  { stdout, stderr }: streamsToUse
 ): true | void {
-  const packageManagers = [
-    "apt",
-    "dnf",
-    "yum",
-    "zypper",
-    "pacman",
-    "emerge",
-    "pkg",
-    "winget",
-    "brew",
-    "rpm",
-    "apk"
+  packageManagers ??= [
+    "apt",    "dnf",
+    "yum",    "zypper",
+    "pacman", "emerge",
+    "pkg",    "winget",
+    "brew",   "rpm",    "apk"
   ];
+  const stdioArray: stdioArray = ["pipe", stdout, stderr];
+  if ((args ??= []).length) args.length = 0;
+
   for (const packageManager of packageManagers) {
-    switch (packageManager) {
-      case "apt":
-      case "dnf":
-      case "yum":
-      case "zypper":
-      case "pkg":
-      case "winget":
-      case "brew":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["install", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-      case "pacman":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["-S", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-      case "emerge":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["--ask", "--verbose", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-      case "apk":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["add", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-    }
+    try {
+      switch (packageManager) {
+        case "apt": case "dnf":
+        case "yum": case "zypper":
+        case "pkg": case "winget": case "brew": {
+          args.push("install", packageToUse)
+          break;
+        }
+        case "emerge": {
+          args.push("--ask", "--verbose", packageToUse)
+          break;
+        }
+        case "pacman": args.push("-S",  packageToUse); break;
+        case "apk":    args.push("add", packageToUse); break;
+      }
+      // If it did found a valid program to use
+      if (args.length) {
+        return runProgramSync({
+          spawnSync, program: packageManager,
+          args,      stdioArray
+        })
+      }
+    } catch { break; }
   }
   console.warn(
     formatStrings.warningText,
@@ -145,77 +133,48 @@ function tryToInstall(
 /** Tries to check and uninstall the program via a package manager */
 function tryToUninstall(
   packageToUse: string, spawnSync: typeof spawnS,
-  { stdout, stderr }: {
-    stdout: NodeJS.Process["stdout"],
-    stderr: NodeJS.Process["stderr"]
-  }
+  { stdout, stderr }: streamsToUse
 ): true | void {
-  const packageManagers = [
-    "apt",
-    "dnf",
-    "yum",
-    "zypper",
-    "pacman",
-    "emerge",
-    "pkg",
-    "winget",
-    "brew",
-    "rpm",
-    "apk"
+  packageManagers ??= [
+    "apt",    "dnf",
+    "yum",    "zypper",
+    "pacman", "emerge",
+    "pkg",    "winget",
+    "brew",   "rpm",    "apk"
   ];
+  const stdioArray: stdioArray = ["pipe", stdout, stderr];
+  if ((args ??= []).length) args.length = 0;
+
   for (const packageManager of packageManagers) {
-    switch (packageManager) {
-      case "apt":
-      case "dnf":
-      case "yum":
-      case "zypper":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["remove", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-      case "pkg":
-      case "winget":
-      case "brew":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["uninstall", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-      case "pacman":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["-Rs", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-      case "emerge":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["--ask", "--verbose", "--depclean", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-      case "apk":
-        try {
-          return runProgramSync({
-            spawnSync,
-            program: packageManager,
-            args: ["del", packageToUse],
-            stdioArray: ["pipe", stdout, stderr]
-          })
-        } catch { break; }
-    }
+    try {
+      switch (packageManager) {
+        case "apt": case "dnf":
+        case "yum": case "zypper": {
+          args.push("remove", packageToUse)
+          break;
+        }
+        case "pkg": case "winget": case "brew": {
+          args.push("uninstall", packageToUse)
+          break;
+        }
+        case "emerge": {
+          args.push(
+            "--ask", "--verbose", "--depclean",
+            packageToUse
+          )
+          break;
+        }
+        case "pacman": args.push("-Rs", packageToUse); break;
+        case "apk":    args.push("del", packageToUse)
+      }
+      // If it did found a valid program to use
+      if (args.length) {
+        return runProgramSync({
+          spawnSync, program: packageManager,
+          args,      stdioArray
+        })
+      }
+    } catch { break; }
   }
   console.warn(
     formatStrings.warningText,
