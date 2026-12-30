@@ -1,13 +1,48 @@
 #!/usr/bin/env bash
 
-mapfile commit_msg < ".git/COMMIT_EDITMSG"
-REGEX="^#.*:ADDED: (<.*>)+"
+# Ignore this script
+gitStatus=${ git status --porcelain | grep --count '^M.* hooks/'; }
+(( gitStatus >= 1 )) && exit
 
-for (( i = 0; i < ${#commit_msg[@]}; ++i )) ;{
-    [[ "${commit_msg[i]}" =~ $REGEX ]] || continue
+maybeChangesToParameterNames=${
+    git diff --staged \
+        --word-diff="plain" --unified=0 \
+        --word-diff-regex=".*--[a-z0-9]*"
+}
+[[ ! $maybeChangesToParameterNames =~ ^\[-|\{\+ ]] && {
+   exit
+}
+
+mapfile commit_msg < ".git/COMMIT_EDITMSG"
+REGEX="^#.*:(ADDED|CHANGED): (<.*>)+"
+
+foundTag="false"
+commitMsgTotalLines=${#commit_msg[@]}
+for (( i = 0; i < commitMsgTotalLines; ++i )) ;{
+    [[ "${commit_msg[i]}" =~ $REGEX ]] || {
+
+        # last line check if no tags have been found yet
+        (( i >= commitMsgTotalLines - 1 )) && ! $foundTag && {
+            printf "\e[31m%s\e[0m\n" \
+                   ":ADDED: or :CHANGED: tags are probably missing:" \
+                   "they're required when a parameter gets added/modified" \
+                   "(syntax: \`:ADDED|CHANGED: <--param> <-p> <...>\`)"
+            read -t 4 -rn 1
+            exit 1
+        }
+        continue
+    }
+    foundTag="true"
 
     # Gets all names separately
-    readarray -d ' ' names < <(printf '%s' "${BASH_REMATCH[1]}")
+    readarray -d ' ' names < <(printf '%s' "${BASH_REMATCH[2]}")
+
+    # No names
+    [[ -z ${names[*]} ]] && {
+        printf "\e[31m%s\e[0m\n" "No names specified, quitting..."
+        read -t 4 -rn 1
+        exit 1
+    }
 
     # Gets rid of the syntax
     for (( i2 = 0; i2 < ${#names[@]}; ++i2 )) ;{
