@@ -182,7 +182,7 @@ export abstract class MainOptions {
     switch (name) {
       // Boolean
       case "daemon":       case "loopFade":
-      case "confirmation": case "noTable":
+      case "confirmation": case "table":
       case "showUsage":    case "noProgress":
       case "toStdout":     case "externalEffects":
         if (name === "daemon") value = true;

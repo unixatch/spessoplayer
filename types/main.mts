@@ -26,7 +26,7 @@ export type promiseReject  = (reason?: any)   => void;
 export type listOfOptionsType = Pick<
   allOptions,
   | "files"        | "dryRun"     | "sampleRate"
-  | "confirmation" | "noTable"    | "format"
+  | "confirmation" | "table"      | "format"
   | "songIndex"    | "toStdout"   | "fileOutputs"
   | "effects"      | "showUsage"  | "progressDelay"
   | "noProgress"   | "maxThreads"

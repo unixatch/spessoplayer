@@ -440,9 +440,17 @@ const actUpOnPassedArgs = async (
         log(INFO_LVL, "Set confirmation flag")
         break;
       }
-      case "no-table": case "nt": {
-        Options.addBooleanValue("noTable", true)
-        log(INFO_LVL, "Set no-table flag")
+      case "table": case "tbl": {
+        switch (nextArg) {
+          default:
+          case "true": case "1":
+            Options.addBooleanValue("table", true)
+            break;
+          case "false": case "0":
+            Options.addBooleanValue("table", false)
+            break;
+        }
+        log(INFO_LVL, "Set table flag")
         break;
       }
       case "no-progress": case "np": {
@@ -758,17 +766,17 @@ const actUpOnPassedArgs = async (
       console.error(formatStrings.errorText, "Some groups are invalid")
       process.exit(1)
     }
-    const noTable = Options.getValue("noTable");
+    const table = Options.getValue("table");
     // Buffer all the text
     process.stderr.cork()
 
     // Remove valid groups and keep broken ones
     for (let i = 0; i < infos.length; ++i) {
       if (Options.groupsChecked?.[i]) {
-        if (!noTable) delete infos[i]
+        if (table) delete infos[i]
         continue
       }
-      if (!noTable) continue
+      if (table) continue
 
       // no console.table section
       const invalidGroup = infos[i];
@@ -777,7 +785,7 @@ const actUpOnPassedArgs = async (
       )
     }
     // Printing invalid groups
-    if (!noTable) {
+    if (table) {
       const customConsole = (
         typeof Deno !== "undefined"
           ? new (await import("node:console")).Console(process.stderr)
@@ -1661,8 +1669,12 @@ const uninstall = async () => {
 const help = async (
   { errorText = "" }: { errorText: string } = Object.create(null)
 ): Promise<void> => {
-  const optional     = (text: string) => normal+"["+dimGray+text+normal+"]",
-        grayBoldText = (text: string) => dimGrayBold+text+normal;
+  const optional = (text: string, squareBrackets = true) => (
+    squareBrackets
+      ? normal+"["+dimGray+text+normal+"]"
+      : normal+dimGray+text+normal
+  );
+  const grayBoldText = (text: string) => dimGrayBold+text+normal;
   let multilineMode = 0;
   const multiLine = (text: string) => {
     const lines = text.split("\n"),
@@ -1692,6 +1704,7 @@ const help = async (
     );
   };
 
+  const tableOptionalValue = `${normal}[${optional("true", false)}|${optional("false", false)}|${optional("1", false)}|${optional("0", false)}${normal}]${green}`;
   const helpText = `${underline}spessoplayer${normal}
   ${grayBoldText("A midi converter that uses spessasynth_core to generate the data")}
 
@@ -1981,10 +1994,14 @@ const help = async (
     )}:
       ${multiLine("Asks for confirmation before proceeding")}
 
-    ${param(["--no-table", "/no-table"], ["-nt", "/nt"])}:
+    ${param(
+      ["--table "+tableOptionalValue, "/table "+tableOptionalValue],
+      ["-tbl "+tableOptionalValue, "/tbl "+tableOptionalValue])}:
       ${multiLine(
       `When asking for confirmation,
-      it'll show the information in a JSON-like format instead of a table`
+      it'll show the information either in:
+        - A table;
+        - JSON-like format;`
       )}
 
     ${param(
@@ -2011,7 +2028,7 @@ const help = async (
     )}:
       ${multiLine("Sets the verbosity (default: 2)")}
 
-    ${green}--enable-spessasynth${optional("-warn|-info")+green}-logging${normal}:
+    ${green}--enable-spessasynth${normal}[${optional("-warn", false)}|${optional("-info", false)}]${green}-logging${normal}:
       ${multiLine(
       `Enables spessasynth's logging system,
       basically only used for debugging.

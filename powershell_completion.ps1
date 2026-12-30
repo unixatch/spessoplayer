@@ -246,8 +246,8 @@
             ToolTip = "Asks for confirmation before proceeding"
         },
         @{
-            CompletionText = "--no-table", "-nt"
-            ToolTip = "When asking for confirmation, it'll show the information in a JSON-like format instead of a table"
+            CompletionText = "--table", "-tbl"
+            ToolTip = "When asking for confirmation, it'll show the information in either a table or JSON-like format"
         },
         @{
             CompletionText = "--dry-run", "-dr", "--null", "-0", "--test", "-t"

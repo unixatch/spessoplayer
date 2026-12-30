@@ -123,7 +123,7 @@ _spessoplayer() {
       --text-delay            -d
       --no-progress          -np
       --ask                   -a  --confirm -c
-      --no-table             -nt
+      --table               -tbl
       --dry-run              -dr  --test -t --null -0
       --daemon                -D
       --verbose               -v

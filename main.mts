@@ -101,7 +101,7 @@ log(INFO_LVL, "Checked passed args")
 const listOfOptions: $_.listOfOptionsType = Options.all;
 const {
   dryRun, format,
-  confirmation, noTable,
+  confirmation, table,
   songIndex = 0, toStdout: isToStdout,
   fileOutputs: isToFile
 } = listOfOptions;
@@ -112,7 +112,7 @@ if (confirmation) {
   const infos = Options.getConfirmationTable();
 
   process.stdout.cork()
-  if (noTable && infos) {
+  if (!table && infos) {
     for (const i of infos) console.log(i)
   } else console.table(infos)
   process.stdout.uncork()

@@ -195,11 +195,14 @@ Disables progress text rendering (Only works in file mode)
 
 Asks for confirmation before proceeding
 
-### --no-table, /no-table,
-####   -nt, /nt:
+### --table, /table,
+####   -tbl, /tbl:
 
 When asking for confirmation,
-it'll show the information in a JSON-like format instead of a table
+
+it'll show the information either in:
+- **A table**;
+- **JSON-like format**;
 
 ### --dry-run, /dry-run, --test, /test, --null, /null,
 ####   -dr, /dr, -t, /t, -0, /0:

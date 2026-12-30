@@ -355,6 +355,11 @@ class Options extends Mixin(MainOptions, EffectsOptions) {
    * @type {Object}
    */
   static _options: _dynamicOptionsObject = Object.create(null);
+  static {
+    if (process.platform !== "android") {
+      this._options["table"] = true;
+    }
+  }
   /** If fileOutputs has been created
    * @type {Boolean}
    */

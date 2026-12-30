@@ -60,7 +60,7 @@ export type _optionsObject<
   Booleans<
     | "loopFade"
     | "confirmation" | "showUsage"
-    | "noTable"      | "toStdout"
+    | "table"        | "toStdout"
     | "noProgress"   | "daemon"
   >
   & Numbers<T,
