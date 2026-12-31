@@ -17,6 +17,8 @@ declare -A CONSTANTS=(
     ['POWERSHELL']="powershell completion"
     ['BASH']="bash completion"
     ['ZSH']="zsh completion"
+
+    ['TESTS']="tests"
 )
 paths=(
     # documentation with descriptions
@@ -25,6 +27,8 @@ paths=(
     # completions
     "./powershell_completion.ps1"
     "./bash_completion" "./zsh_completion"
+
+    "./tests/utils.mts"
 )
 
 declare -i failedOnce
@@ -37,6 +41,7 @@ for file in "${paths[@]}" ;{
         *bash*)         currentConstant="BASH"       ;;
         *zsh*)          currentConstant="ZSH"        ;;
         *cli*)          currentConstant="HELP"       ;;
+        *tests/utils*)  currentConstant="TESTS"      ;;
     esac
 
     [[ "$currentConstant" != "HELP" ]] && reachedPart="true"

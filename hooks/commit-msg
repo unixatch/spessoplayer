@@ -1,37 +1,39 @@
 #!/usr/bin/env bash
 
-# Ignore this script
-gitStatus=${ git status --porcelain | grep --count '^M.* hooks/'; }
-(( gitStatus >= 1 )) && exit
-
 maybeChangesToParameterNames=${
     git diff --staged \
         --word-diff="plain" --unified=0 \
-        --word-diff-regex=".*--[a-z0-9]*"
+        --word-diff-regex=".*--[a-z0-9]*" \
+        ":(exclude)./hooks/*" \
+        ":(exclude)./tests/check_missing_parameter.bash"
 }
 [[ ! $maybeChangesToParameterNames =~ ^\[-|\{\+ ]] && {
    exit
 }
 
 mapfile commit_msg < ".git/COMMIT_EDITMSG"
-REGEX="^#.*:(ADDED|CHANGED): (<.*>)+"
+REGEX_TAG="^#.*:(ADDED|CHANGED|IGNORE|SKIP):( <.*>)?"
 
 foundTag="false"
 commitMsgTotalLines=${#commit_msg[@]}
 for (( i = 0; i < commitMsgTotalLines; ++i )) ;{
-    [[ "${commit_msg[i]}" =~ $REGEX ]] || {
+    [[ "${commit_msg[i]}" =~ $REGEX_TAG ]] || {
 
         # last line check if no tags have been found yet
         (( i >= commitMsgTotalLines - 1 )) && ! $foundTag && {
-            printf "\e[31m%s\e[0m\n" \
+            printf "\e[31m%b\e[0m\n" \
                    ":ADDED: or :CHANGED: tags are probably missing:" \
                    "they're required when a parameter gets added/modified" \
-                   "(syntax: \`:ADDED|CHANGED: <--param> <-p> <...>\`)"
+                   "\n(syntax: \`:ADDED|CHANGED: <--param> <-p> <...>\`)" \
+                   "\e[90m(use \`:IGNORE|SKIP:\` to ignore this error)"
             read -t 4 -rn 1
             exit 1
         }
         continue
     }
+    [[ ${BASH_REMATCH[1]} == IGNORE || ${BASH_REMATCH[1]} == SKIP ]] \
+        && break;
+
     foundTag="true"
 
     # Gets all names separately
