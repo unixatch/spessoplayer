@@ -1,4 +1,5 @@
 node_modules/
+dist/
 *.tsbuildinfo
 *.sf2
 *.mid
