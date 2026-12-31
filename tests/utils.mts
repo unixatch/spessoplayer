@@ -63,7 +63,7 @@ function addOptionalArgumentsToStdout<T extends string[]>(args: T): T {
   if (process.argv.includes("-idx")) args.push("-idx", "1")
   // Confirmation
   if (process.argv.includes("-a"))   args.push("-a")
-  if (process.argv.includes("-nt"))  args.push("-nt")
+  if (process.argv.includes("-tbl"))  args.push("-tbl")
   // Format
   if (process.argv.includes("-f"))   args.push("-f", "flac")
   // SoX reverb effect
@@ -88,7 +88,7 @@ function addOptionalArgumentsToFile<T extends string[]>(args: T): T {
   if (process.argv.includes("-idx")) args.push("-idx", "1")
   // Confirmation
   if (process.argv.includes("-a"))   args.push("-a")
-  if (process.argv.includes("-nt"))  args.push("-nt")
+  if (process.argv.includes("-tbl"))  args.push("-tbl")
   // Progress options
   if (process.argv.includes("-U"))   args.push("-U")
   if (process.argv.includes("-d"))   args.push("-d", "1000")
@@ -137,7 +137,7 @@ function generalCliArguments<T extends string>(mode?: T) {
         "--song-index", "1",      // Skips to the index
         "--progress-delay", "75", // How fast it renders progress
         "--show-usage",           // RAM usage and CPU time
-        "--no-table",             // Plain files object
+        "--table", "false",       // Plain files object
         "--confirm",              // confirmation
         "--max-threads", "4",     // threads to use for toFile
         "--loop-fade",            // adds 1 loop on top of loop but only has a fade
