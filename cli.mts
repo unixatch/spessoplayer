@@ -1470,7 +1470,7 @@ const setVolumeParameter = (
   const isChannelVolume = name === "channel-volume";
 
   if (isChannelVolume) {
-    chanVolArray = Options.getIndexedValue(
+    chanVolArray = Options.getIndexedValue<"channelVolume">(
       "channelVolume", Number(lastIndex)
     ) ?? [];
     const sepIndex = arg.indexOf(",");

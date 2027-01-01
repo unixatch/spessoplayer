@@ -249,9 +249,9 @@ export abstract class MainOptions {
    * @return {*} value of the property
    * @throws {TypeError} if name is not a string
    */
-  static getIndexedValue(
-    this: typeof Options, name: _optKeys, index: number
-  ): any | undefined {
+  static getIndexedValue<T extends _optKeys_noExtras>(
+    this: typeof Options, name: _optKeys_noExtras, index: number
+  ): getIndexedReturnValue<T> | undefined {
     if (
       name === "externalEffects"
         && this._options[name] !== undefined

@@ -33,5 +33,14 @@ declare module "../../utils/classes.mts" {
   /** {@link MainOptions.getValue}'s return value */
   type getValueReturnType<T extends _optKeys_noExtras> =
     Pick<allOptions, T>[T] | never
+
+  /**
+    {@link MainOptions.getIndexedValue}'s return value
+    that is the first inner type inside a valid array
+  */
+  type getIndexedReturnValue<T extends _optKeys_noExtras> =
+    allOptions[T] extends any[] | undefined
+      ? NonNullable<allOptions[T]>[0] | undefined
+      : never
 }
 
