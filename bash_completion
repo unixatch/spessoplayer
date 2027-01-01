@@ -98,7 +98,25 @@ _spessoplayer() {
       COMPREPLY=({0..3})
     ;;
   esac
-  [[ -n "${COMPREPLY[*]}" || $2 != -* ]] && return 0
+  # File completion
+  [[ -n "${COMPREPLY[*]}" || $2 != -* ]] && {
+    # Files with valid extensions
+    local midis soundFonts downloadableFonts
+    compgen -G "$2*.[mM][iI][dD]" -V midis
+    compgen -G "$2*.[sS][fF]2"    -V soundFonts
+    compgen -G "$2*.[dD][lL][sS]" -V downloadableFonts
+
+    # Some of them are valid, add to completion
+    [[ -n ${soundFonts[*]} || -n ${downloadableFonts[*]}
+       || -n ${midis[*]} ]] && {
+      COMPREPLY=(
+        "${soundFonts[@]@Q}" "${downloadableFonts[@]@Q}"
+        "${midis[@]@Q}"
+      )
+    }
+    # bash's default or the above
+    return 0
+  }
 
   mapfile -t COMPREPLY <<< "${
     compgen -W '
