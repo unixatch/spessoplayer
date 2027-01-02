@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2026  unixatch
+  Copyright (C) 2027  unixatch
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -114,15 +114,15 @@ export { nowInstant, fromInstant, fromDuration, PlainTime }
 /**
  * Logger
  * @example
- *   // 2026-01-01T00:01:01.000Z [100 ms] {INFO_LVL} normal log
+ *   // 2027-01-01T00:01:01.000Z [100 ms] {INFO_LVL} normal log
  *   log(INFO_LVL, "normal log")
  * @example
  *   // same format like before but with a space
  *   // in the middle of the 2 strings
  *   log(DEBUG_LVL, "log with", "multiple strings")
  * @example
- *   // 2026-01-01T00:01:01.000Z [100 ms] {INFO_LVL} log with
- *   // 2026-01-01T00:01:01.000Z [100 ms] {INFO_LVL} multiple lines
+ *   // 2027-01-01T00:01:01.000Z [100 ms] {INFO_LVL} log with
+ *   // 2027-01-01T00:01:01.000Z [100 ms] {INFO_LVL} multiple lines
  *   log(WARNING_LVL, "log with", "-", "multiple lines")
  */
 function log(
